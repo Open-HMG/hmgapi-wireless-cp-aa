@@ -207,6 +207,21 @@ public final class AaRouteDetailsTest {
         AaTurns.testNow = 13000;
         t.smoothTick();
         check("no update for 3 s: holds (nothing sent)", c.calls.isEmpty(), String.valueOf(c.calls));
+        // the next maneuver before its first distance: the last one's countdown stops
+        t = fresh(true, false);
+        AaTurns.testNow = 20000;
+        turn(t, AaNavState.M_TURN_NORMAL_RIGHT, -1, AaTurns.TURN, R, -1);
+        t.nextTurnDistance(300, 15, 984000, AaTurns.FEET);
+        turn(t, AaNavState.M_TURN_NORMAL_LEFT, -1, AaTurns.TURN, L, -1);
+        check("a new maneuver: the old countdown stops", t.smMeters == -1, "" + t.smMeters);
+        float d = t.distance;
+        c.calls.clear();
+        AaTurns.testNow = 20500;
+        t.smoothTick();
+        check("... a tick moves nothing", c.calls.isEmpty() && t.distance == d, c.calls + " " + t.distance);
+        t.nextTurnDistance(300, 15, 984000, AaTurns.FEET);
+        t.nextTurn("Road", L, AaTurns.TURN, -1, 0);   // the same maneuver again
+        check("the same maneuver again: its countdown goes on", t.smMeters == 300, "" + t.smMeters);
         t = fresh(true, false);
         turn(t, AaNavState.M_TURN_NORMAL_RIGHT, -1, AaTurns.TURN, R, -1);
         t.nextTurnDistance(3000, 120, 1900, AaTurns.MILES_P1);

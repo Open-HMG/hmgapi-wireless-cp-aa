@@ -173,6 +173,13 @@ final class AaTurns {
             rerouteShown = false;
             handler.removeCallbacks(rerouteShow);
         }
+        // another maneuver: the last one's countdown (tbt_route_details) must not move this one's arrow
+        String key = ev + "|" + side + "|" + angle + "|" + str;
+        if (!key.equals(turnKey)) {
+            handler.removeCallbacks(smooth);
+            smMeters = -1;
+            turnKey = key;
+        }
         hudFresh = false;
         boolean first = road == null;
         event = ev;
@@ -338,6 +345,8 @@ final class AaTurns {
     static final int SMOOTH_MAX_M = 2 * GUIDE_WINDOW;
     static final long SMOOTH_MS = 500, SMOOTH_STALE_MS = 2500;
     int smMeters = -1, smUnit;
+    /** the maneuver as the library last gave it (event, side, angle, road): a new one ends the countdown */
+    String turnKey;
     long smAt;
     float smSpeed;
     /** host tests set the clock; -1: the real one */
