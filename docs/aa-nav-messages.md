@@ -1,6 +1,6 @@
 # What Android Auto sends for turn-by-turn, and the full decoder
 
-These notes come from four drives' NAVDUMP logs (US Ioniq 5, NEEV23, 260507, 2026-11-03; phone protocol 1.6), from the open protocol work (aa-proxy-rs's `protos.proto`; open-android-auto's (OOA) decompiles of Android Auto up to 17.3), and from emulating the turn-by-turn library. Nothing here is a manufacturer's or Google's code. The wider research (EV routing, CarPlay, a ranked list of changes) is in egmp-aa-ev's [docs/AA-INTEGRATION.md](https://github.com/AwsomeFox/egmp-aa-ev-hmg-api/blob/main/docs/AA-INTEGRATION.md).
+These notes come from four drives' NAVDUMP logs (US Ioniq 5, NEEV23, 260507, 2026-11-03; phone protocol 1.6), from the open protocol work (aa-proxy-rs's `protos.proto`; open-android-auto's (OOA) decompiles of Android Auto up to 17.3), and from emulating the turn-by-turn library. Nothing here is a manufacturer's or Google's code. The wider research (EV routing, CarPlay, a ranked list of changes) is in egmp-aa-ev's [docs/AA-INTEGRATION.md](https://github.com/Open-HMG/projection-ev-routing/blob/main/docs/AA-INTEGRATION.md).
 
 ## The messages
 
