@@ -26,6 +26,14 @@
       "description": "With \"Turns in the car's own format\" on: near a turn, the cluster draws the roads of the intersection around the arrow, as Korean cars' own navigation does, from the junction the iPhone sends (Apple Maps sends it for many city turns; turns without it keep the plain arrow). Android Auto sends no junction shape. Not yet checked on a car: if the AR HUD stops animating turns with it on, turn it off and report it. Takes effect when the head unit restarts."
     },
     {
+      "key": "tbt_route_details",
+      "type": "toggle",
+      "default": false,
+      "title": "Android Auto: route details on the cluster (test)",
+      "apply": "restart",
+      "description": "Uses all of what Android Auto sends for each turn: keep left / right as the car's fork, clockwise roundabouts (left-hand traffic) in the car's clockwise set, on-ramps at their real angle (with \"Turns in the car's own format\"), the next charging stop's planned minutes after its name, and the distance counting down between the phone's updates. Off: as before. Not yet checked on a car. Takes effect when the head unit restarts."
+    },
+    {
       "key": "bridge",
       "type": "toggle",
       "default": true,
