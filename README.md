@@ -5,7 +5,7 @@ car's own Wi-Fi hotspot.
 
 > **Turn-by-turn moved (from 3.0).** Your phone's directions on the instrument cluster
 > and HUD are now their own mod,
-> [Phone Turn-by-Turn](https://github.com/AwsomeFox/hmg-api-turn-by-turn), which works
+> [Phone Turn-by-Turn](https://github.com/Open-HMG/projection-tbt), which works
 > for wired phones too. Install it next to this one to keep them, after updating this mod
 > to 3.0 (next to 2.x, which still has the same hooks, it would turn this mod off). It takes
 > over the turn-by-turn settings you had here. Versions 2.x of this mod still include
@@ -65,7 +65,7 @@ in HMG-API and tap **Apply changes** to restore the files the mod changed.
 ## Updating from 2.x: turn-by-turn is its own mod
 
 From 3.0, this mod only does the wireless connection. Directions on the cluster and HUD
-are [Phone Turn-by-Turn](https://github.com/AwsomeFox/hmg-api-turn-by-turn)
+are [Phone Turn-by-Turn](https://github.com/Open-HMG/projection-tbt)
 (`projection-tbt`). To keep them:
 
 1. **Update this mod to 3.0 first.**
@@ -93,7 +93,7 @@ Open the mod in HMG-API to change its settings. Tap **Save settings** before
   and Canadian builds. USB drives and hubs can stay plugged in without
   triggering wired Android Auto.
 - **Turn-by-turn directions** on the cluster and HUD come from the
-  [Phone Turn-by-Turn](https://github.com/AwsomeFox/hmg-api-turn-by-turn) mod. With both
+  [Phone Turn-by-Turn](https://github.com/Open-HMG/projection-tbt) mod. With both
   installed, this mod keeps the iPhone's route guidance flowing after wireless CarPlay's
   Bluetooth-to-Wi-Fi handover. [How the two mods work together](docs/tbt-contract.md)
 - **Experimental: Park and reconnect** ends the wireless session when you park and leave so

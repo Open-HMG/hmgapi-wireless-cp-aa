@@ -2,7 +2,7 @@
 
 The Wireless CarPlay + Android Auto mod (`wireless-carplay-aa`, 3.0 or newer, this
 repository) and the Phone Turn-by-Turn mod (`projection-tbt`,
-[AwsomeFox/hmg-api-turn-by-turn](https://github.com/AwsomeFox/hmg-api-turn-by-turn)) don't
+[Open-HMG/projection-tbt](https://github.com/Open-HMG/projection-tbt)) don't
 require each other. A car can have either one, or both. Android Auto needs nothing between
 them. In the CarPlay app (DiPO) they share one problem, and agree on four things to solve it.
 This page is the one description of that agreement; the turn-by-turn repository links here.
