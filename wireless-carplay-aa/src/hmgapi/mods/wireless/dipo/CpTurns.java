@@ -73,8 +73,8 @@ final class CpTurns {
     int shownId = -1, shownIndex = -1, shownType = -1;
     /**
      * component id -> the current maneuver's index, for a route update that came before that
-     * maneuver's details: when they arrive the turn goes out then, instead of at the next route
-     * update (none comes while the car stands, so a route started parked stayed blank).
+     * maneuver's details or distance: when they arrive the turn goes out then, instead of at
+     * the next route update (none comes while the car stands, so a route started parked stayed blank).
      */
     final LinkedHashMap<Integer, Integer> waiting = new LinkedHashMap<Integer, Integer>();
     /** the car navigation's main-display types (Navigation.DisplayType), as AaTurns sends them */
@@ -381,7 +381,13 @@ final class CpTurns {
             }
         } else {
             int meters = startupMeters(u, x);
-            if (meters < 0) return;
+            if (meters < 0) {
+                // The maneuver's distance may arrive on its own while parked, with no new
+                // route update. Keep waiting, but don't hold back independent trip information.
+                waiting.put(id, list[0]);
+                sendTrip(u);
+                return;
+            }
             unit = meterUnit(meters, Car.distanceUnit(context));
             dist = inUnit(meters, unit);
         }

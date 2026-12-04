@@ -320,6 +320,7 @@ public final class CpTurnsTest {
         expect("standard turns, item 11 without item 10: the destination's icon (112), not ARRIVED from a 0 m it never sent",
                 "road [Home Rd]", "tbt 112 0 0.0 2.0 0 0 2 0 0", "hud f201700000" + utf16("Home Rd"), "2c 2 0 2 0 0 0 0 0 0");
         check("startupMeters: item 10, else the maneuver's, else -1", startupCase());
+        delayedDistance();
 
         // the list moves on to the next maneuver without new meters (item 10): the old turn's
         // last 15 m aren't the new one's, so its own 1200 m go out, not near-turn mode
@@ -335,6 +336,36 @@ public final class CpTurnsTest {
         t.routeGuidance(msg(0, U16, i(1), 13, U16, i(1)));
         check("next maneuver without item 10: its own 1200 m and its icon (70), not the old 15 m: " + c.calls,
                 c.calls.contains("tbt 70 0 0.0 " + (1200 / 1609f) + " 0 0 2 0 0"));
+    }
+
+    /** A parked route can get its distance in a later maneuver message, with no route update. */
+    static void delayedDistance() {
+        Car.unit = Car.DISTANCE_KM;
+        for (boolean routeFirst : new boolean[] { false, true }) {
+            c = new Cluster();
+            CpTurns t = new CpTurns(new android.content.Context(), c, null);
+            Iap2NotiMsg route = msg(0, U16, i(1), 1, ENUM, i(1), 13, U16, i(0));
+            if (routeFirst) t.routeGuidance(route);
+            t.maneuver(msg(0, U16, i(1), 1, U16, i(0), 3, ENUM, i(2), 4, STR, s("Main St"),
+                    8, ENUM, i(0), 9, ENUM, i(0)));
+            if (!routeFirst) t.routeGuidance(route);
+            expect("no turn distance: road only, route first=" + routeFirst, "road [Main St]");
+            t.routeGuidance(msg(0, U16, i(1), 7, U32, i(5000), 5, U64, l(1700000000L)));
+            expect("trip distance and ETA update while turn waits, route first=" + routeFirst,
+                    "road [Main St]", "sub 5.0 0 1 22 13 1 1 0.0 -1 0");
+            t.routeGuidance(msg(0, U16, i(1), 7, U32, i(4800)));
+            expect("another trip update still goes out without turn distance, route first=" + routeFirst,
+                    "road [Main St]", "sub 4.8 0 1 22 13 1 1 0.0 -1 0");
+            // Exercise both component-specific and index-only maneuver updates.
+            t.maneuver(routeFirst ? msg(1, U16, i(0), 5, U32, i(250))
+                    : msg(0, U16, i(1), 1, U16, i(0), 5, U32, i(250)));
+            expect("maneuver distance alone wakes the pending turn, route first=" + routeFirst,
+                    "road [Main St]", "tbt 67 0 0.0 250.0 0 0 0 0 0", "hud f201430000" + utf16("Main St"),
+                    "2c 0 0 250 0 0 0 0 0 0", "sub 4.8 0 1 22 13 1 1 0.0 -1 0");
+            t.maneuver(msg(0, U16, i(1), 1, U16, i(0), 5, U32, i(200)));
+            expect("rendered turn no longer waits for maneuver updates, route first=" + routeFirst);
+        }
+        Car.unit = Car.DISTANCE_MILES;
     }
 
     static boolean startupCase() {
