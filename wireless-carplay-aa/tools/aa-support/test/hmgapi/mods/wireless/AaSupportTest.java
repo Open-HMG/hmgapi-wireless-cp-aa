@@ -150,6 +150,35 @@ public final class AaSupportTest {
         AaTurns.instances.clear();
     }
 
+    /** GPM's Bluetooth manager call (AaBtcm, #132): off the caller's thread, in order, only where mapped */
+    private static void btcm(File library) throws Throwable {
+        String point = "gpm.btcm.connectivity_status";
+        ModContext unmapped = enabled();
+        new Wireless(library).appLoaded(unmapped, new LoadedApp(Wireless.GPM));
+        check(!unmapped.hooks.containsKey(point) && unmapped.logs.toString().contains("no " + point),
+                "a map without the Bluetooth manager point: GPM keeps stock, with a log line");
+        Points.mapped.add(point);
+        try {
+            ModContext mod = enabled();
+            new Wireless(library).appLoaded(mod, new LoadedApp(Wireless.GPM));
+            MethodHook hook = mod.hooks.get(point);
+            check(hook != null, "a map with the point: GPM's Bluetooth manager call is hooked");
+            FakeBtcm btcm = new FakeBtcm();
+            FakeBtcm.calls.clear();
+            MethodHook.Param up = hook.before(btcm, 1, true, 0), down = hook.before(btcm, 1, false, 0);
+            check(up.returnedEarly() && down.returnedEarly() && FakeBtcm.calls.isEmpty(),
+                    "GPM's thread goes on at once: the calls wait for the worker");
+            android.os.Handler.drain();
+            check(FakeBtcm.calls.equals(Arrays.asList("1 true 0", "1 false 0")),
+                    "the worker makes both calls, in the order GPM made them " + FakeBtcm.calls);
+            ModContext other = enabled();
+            new Wireless(library).appLoaded(other, new LoadedApp(Wireless.NAVIGATION));
+            check(!other.hooks.containsKey(point), "only GPM's process gets the Bluetooth manager hook");
+        } finally {
+            Points.mapped.clear();
+        }
+    }
+
     public static void main(String[] args) throws Throwable {
         check(AaTbtSupport.supportsDigest("48ee793af8b86052503b8c952b034731"), "existing US library retained");
         check(AaTbtSupport.supportsDigest("a0bea1c4992ea983a8190c4e032d7190"), "existing Canadian library retained");
@@ -168,6 +197,7 @@ public final class AaSupportTest {
             check(!AaTbtSupport.supports(directory), "file read failure rejected");
             check(!AaTbtSupport.supports(null), "missing path rejected");
             rejectsGpm(unknown);
+            btcm(unknown);
             rejectsGpm(missing);
             rejectsGpm(directory);
             navigation(unknown, 105, true, false, false);
