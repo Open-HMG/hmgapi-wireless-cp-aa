@@ -376,6 +376,14 @@
       "features": [
         "hmgapi.wifi"
       ]
+    },
+    {
+      "model": "SU2IEV",
+      "region": "IND",
+      "firmware": "260902",
+      "features": [
+        "hmgapi.wifi"
+      ]
     }
   ],
   "parts": [
