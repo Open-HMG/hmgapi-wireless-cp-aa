@@ -2,6 +2,6 @@
 # Everything else: one Open-HMG maintainer.
 *                               @Open-HMG/maintainers
 
-# CI, releases and signing; native code (libraries patched or loaded on the car): the maintainer.
-/.github/                       @VysseCodes @Open-HMG/releasers
-/wireless-carplay-aa/native/    @VysseCodes
+# CI, releases and signing; native code (libraries patched or loaded on the car): the core team.
+/.github/                       @Open-HMG/core @Open-HMG/releasers
+/wireless-carplay-aa/native/    @Open-HMG/core
