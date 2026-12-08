@@ -105,6 +105,21 @@ public final class FocusPolicyTest {
                 p.onProjectionEvent(FocusPolicy.SOURCE_CARPLAY, "connecting", 40_000L)
                         && p.shouldBlockBtAudioFocus(3, FocusPolicy.MODE_BT_AUDIO, 41_000L));
 
+        // Stalled handshake that never sends aborted/disconnected: unconnected latch expires after 60 s,
+        // whereas once connected arrives within 60 s the latch holds for the entire connected session:
+        p = new FocusPolicy();
+        p.onProjectionEvent(FocusPolicy.SOURCE_ANDROID_AUTO, "connecting", 0L);
+        p.onBtScreenOpened(FocusPolicy.MODE_BT_AUDIO, false, FocusPolicy.PKG_BTAUDIO, 4000L);
+        check("stalled handshake: retry before 60 s stays latched",
+                !p.onProjectionEvent(FocusPolicy.SOURCE_ANDROID_AUTO, "connecting", 30_000L));
+        check("stalled handshake: retry at 600 s expires unconnected latch and arms guard",
+                p.onProjectionEvent(FocusPolicy.SOURCE_ANDROID_AUTO, "connecting", 600_000L)
+                        && p.shouldBlockBtAudioFocus(3, FocusPolicy.MODE_BT_AUDIO, 601_000L));
+        check("stalled handshake: connected at 605 s reclaims normally",
+                p.onProjectionEvent(FocusPolicy.SOURCE_ANDROID_AUTO, "connected", 605_000L)
+                        && p.decideReclaim(false, true, FocusPolicy.MODE_BT_AUDIO, FocusPolicy.MICOM_BT_AUDIO, false, FocusPolicy.PKG_BTAUDIO, 605_400L)
+                                == FocusPolicy.ACTION_RECLAIM_ANDROID_AUTO);
+
         // 5b. Driver picks Bluetooth Audio inside the startup window (3 s after connect, before
         //     reclaim fires) AND at 20 s after reversing out of a driveway (camera deferral):
         p = new FocusPolicy();

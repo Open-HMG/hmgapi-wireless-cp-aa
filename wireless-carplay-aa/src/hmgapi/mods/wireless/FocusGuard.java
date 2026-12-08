@@ -62,7 +62,9 @@ public final class FocusGuard {
             new WeakHashMap<AudioManager.OnAudioFocusChangeListener, AudioManager>();
 
     private static volatile Handler sMainHandler;
+    private static volatile boolean aaConnecting;
     private static volatile boolean aaSessionUp;
+    private static volatile boolean cpConnecting;
     private static volatile boolean cpSessionUp;
     private static volatile boolean btPausedUnderCamera;
     private static volatile long lastBlockedLogAt = -LOG_THROTTLE_MS;
@@ -279,6 +281,7 @@ public final class FocusGuard {
         mod.hook(cl, "gpm.sensor_source.init", new MethodHook() {
             @Override
             protected void afterHookedMethod(Param p) {
+                aaConnecting = false;
                 aaSessionUp = true;
                 if (!active(mod)) return;
                 sendFocusBroadcast(mod, app.context, "aa", "connected");
@@ -287,9 +290,14 @@ public final class FocusGuard {
         MethodHook ended = new MethodHook() {
             @Override
             protected void beforeHookedMethod(Param p) {
-                if (!aaSessionUp) return;
-                aaSessionUp = false;
-                if (active(mod)) sendFocusBroadcast(mod, app.context, "aa", "disconnected");
+                if (aaSessionUp) {
+                    aaSessionUp = false;
+                    aaConnecting = false;
+                    if (active(mod)) sendFocusBroadcast(mod, app.context, "aa", "disconnected");
+                } else if (aaConnecting) {
+                    aaConnecting = false;
+                    if (active(mod)) sendFocusBroadcast(mod, app.context, "aa", "aborted");
+                }
             }
         };
         mod.hook(cl, "gpm.receiver.destroy", ended);
@@ -299,6 +307,7 @@ public final class FocusGuard {
 
     public static void onAaConnecting(ModContext mod, Context context) {
         if (!active(mod) || aaSessionUp) return;
+        aaConnecting = true;
         sendFocusBroadcast(mod, context, "aa", "connecting");
     }
 
@@ -322,6 +331,7 @@ public final class FocusGuard {
         mod.hook(cl, "dipo.carplay.session_started", new MethodHook() {
             @Override
             protected void afterHookedMethod(Param p) {
+                cpConnecting = false;
                 cpSessionUp = true;
                 if (!active(mod)) return;
                 sendFocusBroadcast(mod, app.context, "cp", "connected");
@@ -330,9 +340,14 @@ public final class FocusGuard {
         mod.hook(cl, "dipo.carplay.session_finalized", new MethodHook() {
             @Override
             protected void afterHookedMethod(Param p) {
-                if (!cpSessionUp) return;
-                cpSessionUp = false;
-                if (active(mod)) sendFocusBroadcast(mod, app.context, "cp", "disconnected");
+                if (cpSessionUp) {
+                    cpSessionUp = false;
+                    cpConnecting = false;
+                    if (active(mod)) sendFocusBroadcast(mod, app.context, "cp", "disconnected");
+                } else if (cpConnecting) {
+                    cpConnecting = false;
+                    if (active(mod)) sendFocusBroadcast(mod, app.context, "cp", "aborted");
+                }
             }
         });
         mod.log("projection focus: CarPlay session observer in " + app.processName);
@@ -340,10 +355,12 @@ public final class FocusGuard {
 
     public static void onCpConnecting(ModContext mod, Context context) {
         if (!active(mod) || cpSessionUp) return;
+        cpConnecting = true;
         sendFocusBroadcast(mod, context, "cp", "connecting");
     }
 
     public static void onCpAborted(ModContext mod, Context context) {
+        cpConnecting = false;
         if (!active(mod) || cpSessionUp) return;
         sendFocusBroadcast(mod, context, "cp", "aborted");
     }

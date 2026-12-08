@@ -48,6 +48,8 @@ public final class FocusPolicy {
     public static final long CONNECT_WINDOW_MS = 8_000L;
     /** Hard ceiling on camera-deferred startup reclaim (e.g. long reverse maneuver). */
     public static final long MAX_CAMERA_DEFER_MS = 60_000L;
+    /** Expiry for a handshake-only BT pick if the projection session never reaches connected. */
+    public static final long UNCONNECTED_LATCH_EXPIRY_MS = 60_000L;
 
     public static final String PKG_BTAUDIO = "com.daudio.av.app.btaudio.ui";
     public static final String SHORTCUT_CARPLAY = "com.hkmc.intent.action.DIPO_CUSTOM_SHORTCUT";
@@ -78,6 +80,8 @@ public final class FocusPolicy {
     private boolean aaConnected;
     private boolean cpDriverPickedBt;
     private boolean aaDriverPickedBt;
+    private long cpLastConnectingAt;
+    private long aaLastConnectingAt;
 
     public static int parseSource(String s) {
         if ("cp".equals(s)) return SOURCE_CARPLAY;
@@ -112,7 +116,9 @@ public final class FocusPolicy {
             return false;
         }
         if ("connecting".equals(state)) {
+            expireUnconnectedLatch(source, nowMs);
             if (isSourceConnected(source) || isDriverPickedBt(source)) return false;
+            setLastConnectingAt(source, nowMs);
             activeSource = source;
             connectingUntil = nowMs + CONNECTING_LEASE_MS;
             sawProjectionForeground = false;
@@ -120,6 +126,7 @@ public final class FocusPolicy {
         }
         if ("connected".equals(state)) {
             if (isSourceConnected(source)) return false;
+            expireUnconnectedLatch(source, nowMs);
             setSourceConnected(source, true);
             if (isDriverPickedBt(source)) {
                 if (activeSource == source) clearStartupWindow();
@@ -180,9 +187,11 @@ public final class FocusPolicy {
      * means the driver chose Bluetooth Audio (including during the wireless
      * handshake, within the 8 s post-connect window, or after reversing out of a
      * driveway). Latches that choice for the active projection source until
-     * {@code disconnected}/{@code aborted}, ends the startup window, and clears
-     * any pending reclaim immediately so MusicActivity's own requestAudioFocus
-     * succeeds on the first tap and isn't undone when {@code connected} arrives.
+     * {@code disconnected}/{@code aborted} (or {@link #UNCONNECTED_LATCH_EXPIRY_MS}
+     * if the handshake never reaches {@code connected}), ends the startup window,
+     * and clears any pending reclaim immediately so MusicActivity's own
+     * requestAudioFocus succeeds on the first tap and isn't undone when
+     * {@code connected} arrives.
      *
      * @return true if an active startup window or pending reclaim was ended
      */
@@ -276,6 +285,22 @@ public final class FocusPolicy {
     private void setDriverPickedBt(int source, boolean picked) {
         if (source == SOURCE_CARPLAY) cpDriverPickedBt = picked;
         else if (source == SOURCE_ANDROID_AUTO) aaDriverPickedBt = picked;
+    }
+
+    private long lastConnectingAt(int source) {
+        return source == SOURCE_CARPLAY ? cpLastConnectingAt : source == SOURCE_ANDROID_AUTO ? aaLastConnectingAt : 0L;
+    }
+
+    private void setLastConnectingAt(int source, long at) {
+        if (source == SOURCE_CARPLAY) cpLastConnectingAt = at;
+        else if (source == SOURCE_ANDROID_AUTO) aaLastConnectingAt = at;
+    }
+
+    private void expireUnconnectedLatch(int source, long nowMs) {
+        if (!isSourceConnected(source) && isDriverPickedBt(source)
+                && nowMs - lastConnectingAt(source) >= UNCONNECTED_LATCH_EXPIRY_MS) {
+            setDriverPickedBt(source, false);
+        }
     }
 
     private int otherConnectedSource() {
