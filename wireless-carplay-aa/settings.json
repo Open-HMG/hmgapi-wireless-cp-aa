@@ -44,8 +44,9 @@
       "key": "audio",
       "type": "toggle",
       "default": true,
-      "title": "CarPlay music and Siri over Wi-Fi (AAC, Opus)",
-      "apply": "rebuild"
+      "title": "CarPlay audio formats: AAC and Opus over Wi-Fi, 48 kHz music over USB too",
+      "apply": "rebuild",
+      "description": "Changes the audio formats the car offers the iPhone (in memory, the files stay stock). Over Wi-Fi: AAC for music and Opus for voice, which wireless CarPlay audio uses. Over USB: music at 48 kHz as well as 44.1 kHz, so the iPhone no longer converts 48 kHz songs to 44.1 kHz. 48 kHz over USB is checked on a US Ioniq 5 (260903), not yet on 260507 or on a car with a premium amplifier (Bose, Lexicon and the like): if wired CarPlay music sounds wrong, turn this off and report it."
     },
     {
       "key": "now_playing",
