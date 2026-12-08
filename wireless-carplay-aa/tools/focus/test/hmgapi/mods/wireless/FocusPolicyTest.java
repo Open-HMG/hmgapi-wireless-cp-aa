@@ -80,12 +80,38 @@ public final class FocusPolicyTest {
                 p.decideReclaim(true, false, FocusPolicy.MODE_BT_AUDIO, FocusPolicy.MICOM_BT_AUDIO, false, FocusPolicy.PKG_BTAUDIO, 18_000L)
                         == FocusPolicy.ACTION_NONE);
 
-        // 5. Driver picks Bluetooth Audio inside the startup window (3 s after connect, before
-        //    reclaim fires) AND at 20 s after reversing out of a driveway (camera deferral):
+        // 5a. Driver picks Bluetooth Audio during wireless handshake (connecting at 0 s ->
+        //     BT Audio picked at 4 s -> second connecting at 6 s -> connected at 9 s -> decideReclaim at 9.4 s):
+        //     subsequent connecting/connected events for that session must NOT re-arm the lease,
+        //     yield BT listeners, or reclaim focus (e.g. passenger phone streaming over BT).
+        p = new FocusPolicy();
+        check("handshake at 0 s arms connecting lease",
+                p.onProjectionEvent(FocusPolicy.SOURCE_CARPLAY, "connecting", 0L));
+        check("driver picking BT Audio at 4 s ends connecting lease",
+                p.onBtScreenOpened(FocusPolicy.MODE_BT_AUDIO, false, FocusPolicy.PKG_BTAUDIO, 4000L)
+                        && !p.shouldBlockBtAudioFocus(3, FocusPolicy.MODE_BT_AUDIO, 4000L));
+        check("second connecting (session_created at 6 s) does NOT yield BT listeners or re-arm lease",
+                !p.onProjectionEvent(FocusPolicy.SOURCE_CARPLAY, "connecting", 6000L)
+                        && !p.shouldBlockBtAudioFocus(3, FocusPolicy.MODE_BT_AUDIO, 6500L));
+        check("connected at 9 s does NOT yield BT listeners or open startup focus block",
+                !p.onProjectionEvent(FocusPolicy.SOURCE_CARPLAY, "connected", 9000L)
+                        && !p.shouldBlockBtAudioFocus(3, FocusPolicy.MODE_BT_AUDIO, 9100L)
+                        && !p.hasPendingReclaim());
+        check("decideReclaim at 9.4 s returns ACTION_NONE after handshake BT pick",
+                p.decideReclaim(true, false, FocusPolicy.MODE_BT_AUDIO, FocusPolicy.MICOM_BT_AUDIO, false, FocusPolicy.PKG_BTAUDIO, 9400L)
+                        == FocusPolicy.ACTION_NONE);
+        p.onProjectionEvent(FocusPolicy.SOURCE_CARPLAY, "disconnected", 30_000L);
+        check("disconnected clears handshake driver pick so next session reclaims normally",
+                p.onProjectionEvent(FocusPolicy.SOURCE_CARPLAY, "connecting", 40_000L)
+                        && p.shouldBlockBtAudioFocus(3, FocusPolicy.MODE_BT_AUDIO, 41_000L));
+
+        // 5b. Driver picks Bluetooth Audio inside the startup window (3 s after connect, before
+        //     reclaim fires) AND at 20 s after reversing out of a driveway (camera deferral):
         p = new FocusPolicy();
         p.onProjectionEvent(FocusPolicy.SOURCE_CARPLAY, "connected", 5000L);
         // Driver picks Bluetooth Audio 3 s after connect (t=8000 ms, while reclaimPending is still true!)
-        p.onBtScreenOpened(FocusPolicy.MODE_BT_AUDIO, false, FocusPolicy.PKG_BTAUDIO, 8000L);
+        check("driver picking BT Audio 3 s after connect ends startup window",
+                p.onBtScreenOpened(FocusPolicy.MODE_BT_AUDIO, false, FocusPolicy.PKG_BTAUDIO, 8000L));
         check("driver picking BT Audio 3 s after connect immediately allows requestAudioFocus",
                 !p.shouldBlockBtAudioFocus(3, FocusPolicy.MODE_BT_AUDIO, 8000L));
         check("driver picking BT Audio 3 s after connect cancels pending reclaim at 3.5 s",
@@ -100,11 +126,12 @@ public final class FocusPolicyTest {
                 p.decideReclaim(true, false, FocusPolicy.MODE_BT_AUDIO, FocusPolicy.MICOM_BT_AUDIO, true, "com.hkmc.app.rearcamera", 5400L)
                         == FocusPolicy.ACTION_DEFER_CAMERA);
         // While camera is still active, an incidental BT resume behind camera does NOT cancel camera deferral
-        p.onBtScreenOpened(FocusPolicy.MODE_BT_AUDIO, true, "com.hkmc.app.rearcamera", 6000L);
-        check("incidental resume while camera is active preserves pending camera-deferred reclaim",
-                p.hasPendingReclaim());
+        check("incidental resume while camera is active returns false and preserves pending camera-deferred reclaim",
+                !p.onBtScreenOpened(FocusPolicy.MODE_BT_AUDIO, true, "com.hkmc.app.rearcamera", 6000L)
+                        && p.hasPendingReclaim());
         // At +20 s (t=25_000 ms), camera has closed and driver picks Bluetooth Audio
-        p.onBtScreenOpened(FocusPolicy.MODE_BT_AUDIO, false, FocusPolicy.PKG_BTAUDIO, 25_000L);
+        check("driver picking BT Audio at +20 s after camera closes ends deferred startup window",
+                p.onBtScreenOpened(FocusPolicy.MODE_BT_AUDIO, false, FocusPolicy.PKG_BTAUDIO, 25_000L));
         check("driver picking BT Audio at +20 s after camera closes allows requestAudioFocus",
                 !p.shouldBlockBtAudioFocus(3, FocusPolicy.MODE_BT_AUDIO, 25_000L));
         check("driver picking BT Audio at +20 s after camera closes is NOT switched back to CarPlay",

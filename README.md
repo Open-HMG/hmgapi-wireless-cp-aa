@@ -72,10 +72,10 @@ Open the mod in HMG-API to change its settings. Tap **Save settings** before
   calls and audio return to your phone. When you start the car, the head unit
   asks the last phone to reconnect. Pick another phone in **Device Connections**
   to switch.
-- **Startup focus guard** (off by default) keeps CarPlay and Android Auto in
-  focus when Bluetooth Audio competes during the initial startup handoff, while
-  respecting manual Bluetooth Audio selection, passenger Bluetooth streaming,
-  radio and camera views.
+- **Startup focus guard** (off by default, currently mapped on the US Ioniq 5)
+  keeps CarPlay and Android Auto in focus when Bluetooth Audio competes during
+  the initial startup handoff, while respecting manual Bluetooth Audio
+  selection, passenger Bluetooth streaming, radio and camera views.
 
 ## Troubleshooting
 

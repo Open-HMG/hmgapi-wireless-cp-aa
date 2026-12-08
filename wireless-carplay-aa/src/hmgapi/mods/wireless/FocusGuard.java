@@ -183,7 +183,11 @@ public final class FocusGuard {
         try {
             Hooks.findAndHookMethod(ContextWrapper.class, "startActivity", Intent.class, startActHook);
             Hooks.findAndHookMethod(ContextWrapper.class, "startActivity", Intent.class, Bundle.class, startActHook);
-            Hooks.findAndHookMethod(Activity.class, "startActivityForResult", Intent.class, int.class, Bundle.class, startActHook);
+            if (Points.has("framework.activity.start_activity_for_result")) {
+                mod.hook(null, "framework.activity.start_activity_for_result", startActHook);
+            } else {
+                Hooks.findAndHookMethod(Activity.class, "startActivityForResult", Intent.class, int.class, Bundle.class, startActHook);
+            }
         } catch (Throwable t) {
             mod.error("projection focus: startActivity hooks", t);
         }
@@ -201,7 +205,7 @@ public final class FocusGuard {
                 protected void beforeHookedMethod(Param p) {
                     if (!active(mod)) return;
                     btPausedUnderCamera = false;
-                    handleBtDriverOpen(app.context);
+                    handleBtDriverOpen(mod, app.context, "onNewIntent", p.thisObject);
                 }
             });
             Hooks.findAndHookMethod(Activity.class, "onResume", new MethodHook() {
@@ -212,7 +216,7 @@ public final class FocusGuard {
                         btPausedUnderCamera = false;
                         return;
                     }
-                    handleBtDriverOpen(app.context);
+                    handleBtDriverOpen(mod, app.context, "onResume", p.thisObject);
                 }
             });
         } catch (Throwable t) {
@@ -344,11 +348,16 @@ public final class FocusGuard {
         sendFocusBroadcast(mod, context, "cp", "aborted");
     }
 
-    static void handleBtDriverOpen(Context context) {
+    static void handleBtDriverOpen(ModContext mod, Context context, String trigger, Object activity) {
         long t = now();
-        POLICY.onBtScreenOpened(currentMode(context), isPgsCameraActive(), topPackage(context), t);
-        if (!POLICY.inStartupWindow(t) && !POLICY.hasPendingReclaim()) {
+        int mode = currentMode(context);
+        boolean pgsCam = isPgsCameraActive();
+        String top = topPackage(context);
+        if (POLICY.onBtScreenOpened(mode, pgsCam, top, t)) {
             cancelReclaims();
+            String act = activity == null ? "?" : activity.getClass().getSimpleName();
+            mod.log("projection focus: driver Bluetooth Audio open (" + trigger + " " + act
+                    + ", mode=" + mode + ", top=" + top + ") ended startup window");
         }
     }
 
@@ -540,7 +549,8 @@ public final class FocusGuard {
 
     static boolean isPgsCameraActive() {
         if (!Points.has("framework.service_manager.get_service")
-                || !Points.has("framework.pgs_service_stub.as_interface")) {
+                || !Points.has("framework.pgs_service_stub.as_interface")
+                || !Points.has("framework.car_services.pgs")) {
             return false;
         }
         boolean hasRev = Points.has("framework.pgs_service.reverse_status");
@@ -550,7 +560,9 @@ public final class FocusGuard {
         try {
             Object pgs = sPgsService;
             if (pgs == null) {
-                IBinder b = (IBinder) Points.call(null, "framework.service_manager.get_service", null, "com.hkmc.micom.pgs");
+                String name = (String) Points.get(null, "framework.car_services.pgs", null);
+                if (name == null) return false;
+                IBinder b = (IBinder) Points.call(null, "framework.service_manager.get_service", null, name);
                 if (b == null) return false;
                 pgs = sPgsService = Points.call(null, "framework.pgs_service_stub.as_interface", null, b);
             }

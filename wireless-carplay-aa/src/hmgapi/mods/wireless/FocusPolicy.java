@@ -76,6 +76,8 @@ public final class FocusPolicy {
     private boolean preemptedBtFocus;
     private boolean cpConnected;
     private boolean aaConnected;
+    private boolean cpDriverPickedBt;
+    private boolean aaDriverPickedBt;
 
     public static int parseSource(String s) {
         if ("cp".equals(s)) return SOURCE_CARPLAY;
@@ -110,7 +112,7 @@ public final class FocusPolicy {
             return false;
         }
         if ("connecting".equals(state)) {
-            if (isSourceConnected(source)) return false;
+            if (isSourceConnected(source) || isDriverPickedBt(source)) return false;
             activeSource = source;
             connectingUntil = nowMs + CONNECTING_LEASE_MS;
             sawProjectionForeground = false;
@@ -119,6 +121,10 @@ public final class FocusPolicy {
         if ("connected".equals(state)) {
             if (isSourceConnected(source)) return false;
             setSourceConnected(source, true);
+            if (isDriverPickedBt(source)) {
+                if (activeSource == source) clearStartupWindow();
+                return false;
+            }
             activeSource = source;
             connectingUntil = 0L;
             connectStartedAt = nowMs;
@@ -129,6 +135,7 @@ public final class FocusPolicy {
             return true;
         }
         if ("aborted".equals(state)) {
+            setDriverPickedBt(source, false);
             if (activeSource == source && !isSourceConnected(source)) {
                 clearStartupWindow();
                 activeSource = otherConnectedSource();
@@ -136,6 +143,7 @@ public final class FocusPolicy {
             return false;
         }
         if ("disconnected".equals(state)) {
+            setDriverPickedBt(source, false);
             setSourceConnected(source, false);
             if (activeSource == source) {
                 clearStartupWindow();
@@ -169,22 +177,29 @@ public final class FocusPolicy {
      * Called before Bluetooth Audio's own Activity resumes (or receives a new
      * launch intent). Self-launches from inside HKMC_BtAudio are blocked during
      * the startup window, so an Activity opening while no camera view is active
-     * means the driver chose Bluetooth Audio (including within the 8 s startup
-     * window or after reversing out of a driveway). Ends the startup window and
-     * clears any pending reclaim immediately so MusicActivity's own
-     * requestAudioFocus succeeds on the first tap.
+     * means the driver chose Bluetooth Audio (including during the wireless
+     * handshake, within the 8 s post-connect window, or after reversing out of a
+     * driveway). Latches that choice for the active projection source until
+     * {@code disconnected}/{@code aborted}, ends the startup window, and clears
+     * any pending reclaim immediately so MusicActivity's own requestAudioFocus
+     * succeeds on the first tap and isn't undone when {@code connected} arrives.
+     *
+     * @return true if an active startup window or pending reclaim was ended
      */
-    public synchronized void onBtScreenOpened(int currentMode, boolean pgsCameraActive,
-                                              String topPackage, long nowMs) {
+    public synchronized boolean onBtScreenOpened(int currentMode, boolean pgsCameraActive,
+                                                 String topPackage, long nowMs) {
         observeMode(currentMode);
         if (!isCameraActive(pgsCameraActive, topPackage)
                 && (inStartupWindow(nowMs) || reclaimPending)) {
+            setDriverPickedBt(activeSource, true);
             clearStartupWindow();
+            return true;
         }
+        return false;
     }
 
-    public synchronized void onBtScreenOpened(int currentMode, long nowMs) {
-        onBtScreenOpened(currentMode, false, null, nowMs);
+    public synchronized boolean onBtScreenOpened(int currentMode, long nowMs) {
+        return onBtScreenOpened(currentMode, false, null, nowMs);
     }
 
     public synchronized boolean hasPendingReclaim() {
@@ -252,6 +267,15 @@ public final class FocusPolicy {
     private void setSourceConnected(int source, boolean connected) {
         if (source == SOURCE_CARPLAY) cpConnected = connected;
         else if (source == SOURCE_ANDROID_AUTO) aaConnected = connected;
+    }
+
+    private boolean isDriverPickedBt(int source) {
+        return source == SOURCE_CARPLAY ? cpDriverPickedBt : source == SOURCE_ANDROID_AUTO && aaDriverPickedBt;
+    }
+
+    private void setDriverPickedBt(int source, boolean picked) {
+        if (source == SOURCE_CARPLAY) cpDriverPickedBt = picked;
+        else if (source == SOURCE_ANDROID_AUTO) aaDriverPickedBt = picked;
     }
 
     private int otherConnectedSource() {

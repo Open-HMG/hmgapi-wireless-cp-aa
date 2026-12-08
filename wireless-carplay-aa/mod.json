@@ -459,7 +459,7 @@
       "dipo.session_listener.session_details": "observe",
       "dipo.iap2.bt_address": "change",
       "dipo.bt.set_carplay_bt_address": "replace",
-      "framework.activity.start_activity_for_result": "change"
+      "framework.activity.start_activity_for_result": "replace"
     },
     "native": {
       "libautoreceiver_infobank.so": [
