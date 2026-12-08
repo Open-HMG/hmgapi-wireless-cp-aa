@@ -59,8 +59,9 @@ in HMG-API and tap **Apply changes** to restore the files the mod changed.
 Open the mod in HMG-API to change its settings. Tap **Save settings** before
 **Apply changes**, then restart the head unit if prompted.
 
-- **Wireless CarPlay audio and Now Playing** add music and Siri over Wi-Fi and
-  refresh song, artist and album art after connection.
+- **CarPlay audio and Now Playing** add music and Siri over Wi-Fi, let wired
+  CarPlay music play at 48 kHz too, and refresh song, artist and album art after
+  connection.
 - **Phone Projection** opens **Device Connections** from the settings menu on US
   and Canadian builds. USB drives and hubs can stay plugged in without
   triggering wired Android Auto.
