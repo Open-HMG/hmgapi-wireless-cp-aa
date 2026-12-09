@@ -443,6 +443,8 @@
       "gpm.navigation_status.status": "observe",
       "gpm.receiver.send_navigation_focus": "observe",
       "gpm.receiver.destroy": "observe",
+      "gpm.receiver_service.disconnected": "observe",
+      "gpm.sensor_source.init": "observe",
       "dipo.iap2_proxy.stop_route_guidance": "observe",
       "dipo.btcm.register_listener": "observe",
       "dipo.carplay.session_created": "observe",
@@ -457,7 +459,7 @@
       "dipo.session_listener.session_details": "observe",
       "dipo.iap2.bt_address": "change",
       "dipo.bt.set_carplay_bt_address": "replace",
-      "framework.activity.start_activity_for_result": "change"
+      "framework.activity.start_activity_for_result": "replace"
     },
     "native": {
       "libautoreceiver_infobank.so": [
