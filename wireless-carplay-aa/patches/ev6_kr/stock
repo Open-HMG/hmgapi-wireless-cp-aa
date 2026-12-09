@@ -1,0 +1,7 @@
+# The Korean EV6 on 260902 (CVEV.KOR.0000.V039.001.260902), app fingerprints from the
+# car's stock files. As for the Korean Kia build (kmc_kr): no app files are replaced; the
+# library recipes check their own library's md5.
+HKMC_BtSettings.odex 22363be5ef257cf78a9947f758b4899f
+HKMC_DiPO.odex caf67d3b49d8f8e5cbed4d46062bdf62
+HKMC_GPM.odex c060a43d7a9234acf3319fa05dd263b1
+Iap2ServerApp.odex a44a337b979f2af5251d7d30b75fe5e4
