@@ -9,4 +9,8 @@ final class NativeIdentity {
     static native int configure(byte[] displayName, int engineType, int dcConnector,
             int dcPowerW, int acConnector, int acPowerW, byte[] themeIdentity);
     static native void shutdown();
+    /** After configure with a theme: the encoded CarPlayStartSession (0x4301), or empty for off. */
+    static native int startSession(byte[] message);
+    /** 0 offers from the phone, 1 answers sent, 2 last send result, 3 offer length, 16+i offer byte i. */
+    static native int startSessionStatus(int which);
 }

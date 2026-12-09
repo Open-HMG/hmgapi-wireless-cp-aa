@@ -105,6 +105,20 @@ does not install theme assets or implement a display. Those remain the consumer'
 Vehicle and theme identity are separate contribution types. One vehicle mod and one theme
 mod can therefore cooperate even when they are different mods.
 
+### CarPlay start session for a theme
+
+With the setting `carplay_start_session` on (default off, experimental) and a theme registered,
+the identification also lists CarPlayStartSession (`0x4301`) as sent and CarPlayAvailability
+(`0x4300`) as received, and the head unit answers the iPhone's `0x4300` with a `0x4301` naming
+the hotspot, the AirPlay receiver and the registered theme asset. The AirPlay identity is read
+from `/data/data/com.daudio.app.dipo/files/cpc-airplay`, which the theme's mod writes at each
+CarPlay session. With no theme registered, or the setting off, the stock wireless start is
+unchanged. A car without the E-GMP CarPlay EV Routing mod needs this for a themed session: on a
+Santa Fe TM23 (USA 260903) the iPhone ended such a session at once without it. This part is
+ported from the GPL-3.0-or-later
+[E-GMP CarPlay EV Routing](https://github.com/isaacwisdom/egmp-carplay-ev-routing) mod
+(`native/identity/identity.c`, `StartSession.java`).
+
 ## Ownership and lifecycle
 
 Exactly one mod may own each contribution type at a time:

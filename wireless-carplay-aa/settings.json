@@ -41,6 +41,14 @@
       "description": "Allow installed mods to contribute vehicle and appearance information to CarPlay's identification message. Takes effect when the head unit restarts."
     },
     {
+      "key": "carplay_start_session",
+      "type": "toggle",
+      "default": false,
+      "title": "CarPlay start session for a registered theme",
+      "apply": "restart",
+      "description": "When an installed mod registered a CarPlay theme, the head unit also answers the iPhone's CarPlayAvailability message with CarPlayStartSession (Wi-Fi, AirPlay receiver, theme asset). Needs Shared CarPlay identity. Experimental; off: the stock wireless start. Takes effect when the head unit restarts."
+    },
+    {
       "key": "audio",
       "type": "toggle",
       "default": true,
