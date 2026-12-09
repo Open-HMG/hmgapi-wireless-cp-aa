@@ -116,9 +116,10 @@ public final class FocusPolicy {
             return false;
         }
         if ("connecting".equals(state)) {
+            if (isSourceConnected(source)) return false;
             expireUnconnectedLatch(source, nowMs);
-            if (isSourceConnected(source) || isDriverPickedBt(source)) return false;
             setLastConnectingAt(source, nowMs);
+            if (isDriverPickedBt(source)) return false;
             activeSource = source;
             connectingUntil = nowMs + CONNECTING_LEASE_MS;
             sawProjectionForeground = false;

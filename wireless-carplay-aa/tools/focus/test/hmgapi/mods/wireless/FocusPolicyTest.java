@@ -105,8 +105,21 @@ public final class FocusPolicyTest {
                 p.onProjectionEvent(FocusPolicy.SOURCE_CARPLAY, "connecting", 40_000L)
                         && p.shouldBlockBtAudioFocus(3, FocusPolicy.MODE_BT_AUDIO, 41_000L));
 
-        // Stalled handshake that never sends aborted/disconnected: unconnected latch expires after 60 s,
-        // whereas once connected arrives within 60 s the latch holds for the entire connected session:
+        // Stalled handshake that never sends aborted/disconnected: unconnected latch expires 60 s
+        // after the last connecting event, whereas a slow handshake still emitting connecting
+        // within 60 s refreshes the clock and keeps the driver's pick across connected:
+        p = new FocusPolicy();
+        p.onProjectionEvent(FocusPolicy.SOURCE_ANDROID_AUTO, "connecting", 0L);
+        p.onBtScreenOpened(FocusPolicy.MODE_BT_AUDIO, false, FocusPolicy.PKG_BTAUDIO, 4000L);
+        check("slow handshake: connecting at 50 s stays latched and refreshes last-connecting clock",
+                !p.onProjectionEvent(FocusPolicy.SOURCE_ANDROID_AUTO, "connecting", 50_000L)
+                        && !p.shouldBlockBtAudioFocus(3, FocusPolicy.MODE_BT_AUDIO, 50_100L));
+        check("slow handshake: connected at 70 s (20 s after last connecting) keeps driver's BT pick",
+                !p.onProjectionEvent(FocusPolicy.SOURCE_ANDROID_AUTO, "connected", 70_000L)
+                        && !p.shouldBlockBtAudioFocus(3, FocusPolicy.MODE_BT_AUDIO, 70_100L)
+                        && p.decideReclaim(false, true, FocusPolicy.MODE_BT_AUDIO, FocusPolicy.MICOM_BT_AUDIO, false, FocusPolicy.PKG_BTAUDIO, 70_400L)
+                                == FocusPolicy.ACTION_NONE);
+
         p = new FocusPolicy();
         p.onProjectionEvent(FocusPolicy.SOURCE_ANDROID_AUTO, "connecting", 0L);
         p.onBtScreenOpened(FocusPolicy.MODE_BT_AUDIO, false, FocusPolicy.PKG_BTAUDIO, 4000L);
