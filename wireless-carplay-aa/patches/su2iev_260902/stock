@@ -1,0 +1,11 @@
+# Hyundai Creta Electric, India, 260902 (SU2IEV.IND.0000.V103.001.260902), from the car's stock files. The CarPlay
+# libraries and libiap2session are the 260903 set's (ceev_ca_260903); the Android Auto library is the US EV6's (48ee793a).
+HKMC_BtSettings.odex 2221f5e195181e44a633594eedc713e1
+HKMC_GPM.odex 4a597dc9cc8f75e0d4117d4a207fc53d
+HKMC_DiPO.odex f9b1a9f86be2848f4d2b0a5f67fd61f7
+Iap2ServerApp.odex f05cd5d3221be86717abcb3dcd9a0148
+libautoreceiver_infobank.so 48ee793af8b86052503b8c952b034731
+libCarPlayCore.so ef49c09b7ab5eb72298f9973443b66b3
+libCarPlayAudio.so 2b748bf85652b683abfbc4ce55db3efa
+libCarPlayUtils.so e85385d70194efe82cc8a6d0f66f5115
+libiap2session.so fc7cb675b46a44bd893a1edc054c5e71

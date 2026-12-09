@@ -156,7 +156,8 @@
     "SG2PHEV.CAN.": "kia_ca",
     "SK3EPE.CAN.": "kia_ca",
     "SK3PE.CAN.": "kia_ca",
-    "SP2PE.CAN.": "kia_ca"
+    "SP2PE.CAN.": "kia_ca",
+    "SU2IEV.IND.0000.V103.001.260902": "su2iev_260902"
   },
   "stock": "patches/{set}/stock",
   "expect": "patches/{set}/expect",
