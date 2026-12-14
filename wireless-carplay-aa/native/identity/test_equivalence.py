@@ -12,8 +12,13 @@ with tempfile.TemporaryDirectory() as d:
     d=Path(d); obj=d/'h.o'; elf=d/'h.elf'; script=d/'arm.ld'
     classes=d/'classes';classes.mkdir()
     source=HERE.parents[1]/'src/hmgapi/mods/wireless'
-    subprocess.run([JAVA_HOME/'bin/javac','--release','7','-Xlint:-options','-d',classes,
-                    source/'api/CarPlayIdentification.java',source/'IdentityRegistry.java',HERE/'IdentityRegistryHarness.java'],check=True)
+    # StartSession's encoder is host code; its car-side neighbours are stand-ins
+    stubs={'hmgapi/hook/ModContext.java':'package hmgapi.hook;public interface ModContext{boolean enabled();void log(String m);}',
+           'android/content/Context.java':'package android.content;public interface Context{Object getSystemService(String n);}'}
+    for name,text in stubs.items():(d/name).parent.mkdir(parents=True,exist_ok=True);(d/name).write_text(text)
+    subprocess.run([JAVA_HOME/'bin/javac','--release','7','-Xlint:-options','-d',classes,*[d/name for name in stubs],
+                    source/'api/CarPlayIdentification.java',source/'IdentityRegistry.java',source/'NativeIdentity.java',
+                    source/'StartSession.java',HERE/'IdentityRegistryHarness.java'],check=True)
     subprocess.run([JAVA_HOME/'bin/java','-cp',classes,'hmgapi.mods.wireless.IdentityRegistryHarness'],check=True)
     gate_obj=d/'gate.o';gate_elf=d/'gate.elf';gate_bin=d/'gate.bin'
     subprocess.run([CLANG,'--target=armv7-none-eabi','-mthumb','-c',HERE/'recipe_gate.s','-o',gate_obj],check=True)

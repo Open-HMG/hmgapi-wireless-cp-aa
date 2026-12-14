@@ -18,6 +18,8 @@ final class IdentityInstaller {
 
     static void install(final ModContext mod, final LoadedApp app, IdentityRegistry registry) {
         final IdentityRegistry contributions = registry;
+        // Opt-in: with a registered theme, also answer the phone's CarPlayAvailability (0x4300).
+        if (mod.settingBoolean("carplay_start_session", false)) StartSession.enable(mod, app.context, registry);
         registry.onChange(new Runnable() {
             @Override public void run() {
                 try {
@@ -62,7 +64,10 @@ final class IdentityInstaller {
     private static synchronized void apply(IdentityRegistry registry) {
         CarPlayIdentification.VehicleIdentity vehicle = registry.vehicle();
         CarPlayIdentification.ThemeIdentity theme = registry.theme();
-        if (vehicle == null && theme == null) { if (loaded) NativeIdentity.shutdown(); armed = false; return; }
+        if (vehicle == null && theme == null) {
+            if (loaded) { NativeIdentity.shutdown(); StartSession.arm(null, true); }
+            armed = false; return;
+        }
         int dcType = -1, dcPower = 0, acType = -1, acPower = 0;
         if (vehicle != null) {
             for (CarPlayIdentification.Connector connector : vehicle.connectors) {
@@ -85,6 +90,7 @@ final class IdentityInstaller {
                     dcType, dcPower, acType, acPower, themeId);
             if (rc != 0) throw new NativeFailure(rc);
             armed = true;
+            StartSession.arm(theme, true);
         } catch (java.io.UnsupportedEncodingException impossible) {
             throw new AssertionError(impossible);
         }
