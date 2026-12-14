@@ -400,6 +400,7 @@
     "com.hkmc.software.connectivity.androidauto_wireless"
   ],
   "wifi": {
+    "hotspot": true,
     "projection": true
   },
   "logs": {
