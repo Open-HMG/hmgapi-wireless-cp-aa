@@ -122,6 +122,7 @@
     "JSN.USA.": "hmc",
     "JSN.CAN.": "hmc",
     "LX2.USA.": "hmc",
+    "LX2PE.USA.": "lx2pe_us",
     "LX2.CAN.": "hmc",
     "OSEV.USA.": "hmc",
     "OSEV.CAN.": "hmc",
