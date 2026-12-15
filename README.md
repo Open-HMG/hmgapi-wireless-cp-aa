@@ -28,10 +28,14 @@ enabled HMG-API hook map. [HMG-API supported cars and hook maps](https://github.
 For the full list of model codes and firmware the installer accepts, see
 [`system` in the mod manifest](wireless-carplay-aa/mod.json#L21).
 
+The Hyundai Palisade (`LX2PE`, USA `260507`) is eligible but not yet confirmed
+on-car. Every HMG-API version this mod accepts includes the Palisade hook map.
+See the [Palisade vehicle checklist](docs/palisade-baseline.md).
+
 ## Install and connect
 
-1. Install or update HMG-API. Mod version **2.2.0-rc.8** requires **HMG-API
-   1.1.0-rc.6 or newer**. [HMG-API installation guide](https://github.com/Open-HMG/HMG-API/wiki/Installing-HMG-API)
+1. Install or update HMG-API. Mod version **2.2.0-rc.9** requires **HMG-API
+   1.1.0-rc.8 or newer**. [HMG-API installation guide](https://github.com/Open-HMG/HMG-API/wiki/Installing-HMG-API)
 2. Download `wireless-carplay-aa-<version>.zip` and copy it, still zipped, into
    `HMGAPI/updates/` on a USB stick. [Mod releases](https://github.com/Open-HMG/hmgapi-wireless-cp-aa/releases)
 3. Plug in the stick. In HMG-API, select **Check USB updates**, then **Wireless
