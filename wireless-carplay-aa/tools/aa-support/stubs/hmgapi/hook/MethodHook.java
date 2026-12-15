@@ -27,5 +27,6 @@ public abstract class MethodHook {
         public Object[] args = new Object[0];
         private boolean returnEarly;
         public void setResult(Object result) { returnEarly = true; }
+        public boolean returnedEarly() { return returnEarly; }
     }
 }
