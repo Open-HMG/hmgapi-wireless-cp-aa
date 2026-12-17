@@ -140,8 +140,10 @@ with tempfile.TemporaryDirectory(prefix="cn7npe-wireless-test-") as temporary:
     assert not (root / "settings.txt").read_text().strip()
     print("ok    CN7NPE: plan, apply, repeat apply and byte-identical restore")
 
-    for product in (PRODUCT.replace("USA", "CAN"), PRODUCT.replace("260903", "260507"),
-                    PRODUCT.replace("V016.010", "V016.011"), PRODUCT.replace("CN7NPE", "CN7N")):
+    # Canada and the other models on this build are listed now (the build's own products, and
+    # CN7N from the US Tucson family's build); a region, firmware, build or model not listed stays refused
+    for product in (PRODUCT.replace("USA", "KOR"), PRODUCT.replace("260903", "260507"),
+                    PRODUCT.replace("V016.010", "V016.011"), PRODUCT.replace("CN7NPE", "AX1EV")):
         output = engine(root, "apply", product=product, expected=3)
         assert "nothing changed" in output
         assert snapshot(root / "system") == before
