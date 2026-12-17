@@ -219,7 +219,14 @@
     "SG225HEV.CAN.": "sg225",
     "SG225HEV.USA.": "sg225",
     "SG225PHEV.CAN.": "sg225",
-    "SG225PHEV.USA.": "sg225"
+    "SG225PHEV.USA.": "sg225",
+    "IKFL.CAN.": "genesis",
+    "IKFL.USA.": "genesis",
+    "IKPE2.USA.": "genesis_se",
+    "IKPE2.CAN.": "genesis_se",
+    "IKFL.KOR.": "genesis",
+    "IKFL.BRA.": "genesis",
+    "IKFL.MES.": "genesis"
   },
   "stock": "patches/{set}/stock",
   "expect": "patches/{set}/expect",

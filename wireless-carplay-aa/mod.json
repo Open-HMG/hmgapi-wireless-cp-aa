@@ -610,6 +610,70 @@
       "features": [
         "hmgapi.wifi"
       ]
+    },
+    {
+      "model": "IKFL",
+      "region": "CAN",
+      "firmware": "260903",
+      "features": [
+        "hmgapi.wifi"
+      ]
+    },
+    {
+      "model": "IKFL",
+      "region": "USA",
+      "firmware": "260903",
+      "features": [
+        "hmgapi.wifi"
+      ]
+    },
+    {
+      "model": "IKPE2",
+      "region": "CAN",
+      "firmware": "260903",
+      "features": [
+        "hmgapi.wifi"
+      ]
+    },
+    {
+      "model": "IKPE2",
+      "region": "USA",
+      "firmware": "260903",
+      "features": [
+        "hmgapi.wifi"
+      ]
+    },
+    {
+      "model": "IKFL",
+      "region": "KOR",
+      "firmware": "260902",
+      "features": [
+        "hmgapi.wifi"
+      ]
+    },
+    {
+      "model": "IKFL",
+      "region": "BRA",
+      "firmware": "260415",
+      "features": [
+        "hmgapi.wifi"
+      ]
+    },
+    {
+      "model": "IKFL",
+      "region": "MES",
+      "firmware": "260326",
+      "features": [
+        "hmgapi.wifi"
+      ]
+    },
+    {
+      "model": "IKFL",
+      "region": "USA",
+      "firmware": "260507",
+      "features": [
+        "hmgapi.wifi"
+      ]
     }
   ],
   "parts": [
