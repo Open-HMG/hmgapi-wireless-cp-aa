@@ -13,7 +13,8 @@ final class AaTbtSupport {
     static boolean supportsDigest(String digest) {
         return "48ee793af8b86052503b8c952b034731".equals(digest)
                 || "a0bea1c4992ea983a8190c4e032d7190".equals(digest)
-                || "dbfe7bd2e36152a50f97fed612cf6326".equals(digest);
+                || "dbfe7bd2e36152a50f97fed612cf6326".equals(digest)
+                || "c4fbccdf63f7d823f24010afec43c937".equals(digest);
     }
 
     /** MD5 identifies a known stock build; the native engine still verifies every patch region. */

@@ -302,6 +302,7 @@
       "model": [
         "CKPE",
         "CKPE22",
+        "CVEV",
         "DE20EV",
         "DE22EV",
         "DE22HEV",
@@ -463,7 +464,8 @@
       "libautoreceiver_infobank.so": [
         "recipes/aa-tbt-48ee793a.recipe",
         "recipes/aa-tbt-a0bea1c4.recipe",
-        "recipes/aa-tbt-dbfe7bd2.recipe"
+        "recipes/aa-tbt-dbfe7bd2.recipe",
+        "recipes/aa-tbt-c4fbccdf.recipe"
       ],
       "libCarPlayCore.so": [
         "recipes/carplay-core-frames-ef49c09b.recipe",
