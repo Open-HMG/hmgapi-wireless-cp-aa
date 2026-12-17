@@ -435,6 +435,81 @@
       "features": [
         "hmgapi.wifi"
       ]
+    },
+    {
+      "model": [
+        "CN7N",
+        "CN7N23",
+        "LX2PE",
+        "NX4",
+        "NX423",
+        "NX4HEV",
+        "NX4HEV23",
+        "NX4OB",
+        "NX4OB23",
+        "NX4PHEV",
+        "NX4PHEV23",
+        "OSNPE",
+        "OSNPE23",
+        "OSPEEV",
+        "OSPEEV23",
+        "QX23",
+        "QX27"
+      ],
+      "region": "CAN",
+      "firmware": "260903",
+      "features": [
+        "hmgapi.wifi"
+      ]
+    },
+    {
+      "model": [
+        "CN7N",
+        "CN7N23",
+        "LX2PE",
+        "NX4",
+        "NX423",
+        "NX4HEV",
+        "NX4HEV23",
+        "NX4OB",
+        "NX4OB23",
+        "NX4PHEV",
+        "NX4PHEV23",
+        "OSNPE",
+        "OSNPE23",
+        "OSPEEV",
+        "OSPEEV23",
+        "QX23",
+        "QX27"
+      ],
+      "region": "USA",
+      "firmware": "260903",
+      "features": [
+        "hmgapi.wifi"
+      ]
+    },
+    {
+      "model": [
+        "CN7HEVPE",
+        "CN7NPE",
+        "CN7PE"
+      ],
+      "region": "CAN",
+      "firmware": "260903",
+      "features": [
+        "hmgapi.wifi"
+      ]
+    },
+    {
+      "model": [
+        "CN7HEVPE",
+        "CN7PE"
+      ],
+      "region": "USA",
+      "firmware": "260903",
+      "features": [
+        "hmgapi.wifi"
+      ]
     }
   ],
   "parts": [
