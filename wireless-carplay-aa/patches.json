@@ -2,6 +2,8 @@
   "cars": {
     "CVEV.USA.": "ev6",
     "CVEV.CAN.": "ev6_ca",
+    "CVEV.USA.0000.V016.010.260903": "ev6_us_260903",
+    "CVEV.CAN.0000.V016.010.260903": "ev6_us_260903",
     "NEEV.USA.": "neev",
     "NEEV.CAN.": "neev_ca",
     "NEEV.CAN.0000.V016.010.260903": "neev",
