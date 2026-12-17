@@ -769,6 +769,55 @@
       "features": [
         "hmgapi.wifi"
       ]
+    },
+    {
+      "model": [
+        "LX2PE",
+        "OSPEEV",
+        "SU2B",
+        "SU2BFL",
+        "SU2BSE"
+      ],
+      "region": "BRA",
+      "firmware": "260415",
+      "features": [
+        "hmgapi.wifi"
+      ]
+    },
+    {
+      "model": "LX2PE",
+      "region": "USA",
+      "firmware": "260507",
+      "features": [
+        "hmgapi.wifi"
+      ]
+    },
+    {
+      "model": [
+        "AI3",
+        "BI3PE",
+        "BN7",
+        "NX4",
+        "SU2IEV",
+        "SU2ILWBFL"
+      ],
+      "region": "IND",
+      "firmware": "260430",
+      "features": [
+        "hmgapi.wifi"
+      ]
+    },
+    {
+      "model": [
+        "QX23",
+        "QXFL",
+        "SU2IFL"
+      ],
+      "region": "IND",
+      "firmware": "260430",
+      "features": [
+        "hmgapi.wifi"
+      ]
     }
   ],
   "parts": [
