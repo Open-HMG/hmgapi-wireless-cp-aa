@@ -36,6 +36,16 @@
     },
     {
       "model": [
+        "NQ5HEV"
+      ],
+      "region": "USA",
+      "firmware": "260903",
+      "features": [
+        "hmgapi.wifi"
+      ]
+    },
+    {
+      "model": [
         "NEEV",
         "NEEV23",
         "NEEV23SE"
@@ -278,6 +288,39 @@
       ],
       "region": "USA",
       "firmware": "260507",
+      "features": [
+        "hmgapi.wifi"
+      ]
+    },
+    {
+      "model": [
+        "CKPE",
+        "CKPE23",
+        "DE20EV",
+        "DE22EV",
+        "DE22HEV",
+        "DE22PHEV",
+        "DEPEHEV",
+        "DEPEPHEV",
+        "DL3",
+        "DL322",
+        "MQ4",
+        "MQ422",
+        "MQ422HEV",
+        "MQ4HEV",
+        "MQ4PHEV",
+        "ON",
+        "ON22",
+        "SK3",
+        "SK322",
+        "SK3EV",
+        "SK3EV22",
+        "SP2",
+        "SP222",
+        "YGPE"
+      ],
+      "region": "USA",
+      "firmware": "260903",
       "features": [
         "hmgapi.wifi"
       ]

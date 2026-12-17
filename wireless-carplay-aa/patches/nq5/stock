@@ -8,3 +8,12 @@ HKMC_Navi_ExSL.odex 5b55bdee8821d049cedc162b862f64f9
 Iap2ServerApp.apk fde208439f993986a60396e759797a01
 Iap2ServerApp.odex f3e22d94150de40f4ed603798358b0e3
 libautoreceiver_infobank.so 48ee793af8b86052503b8c952b034731
+# US 260903 (system image KMC.USA.1000, NQ5HEV), from the stock files.
+HKMC_BtSettings.odex 17d225db28622a271f5088bd2d4df5e2
+HKMC_GPM.apk 8e33e1f51951f7c19b2123a88f875190
+HKMC_GPM.odex 90dc79fa6918535b33e0c0ba8896ed26
+HKMC_DiPO.apk c7427ccbeffb4f860dcfe2166a16c015
+HKMC_DiPO.odex 164e9c0546eb34280b00c9c8e1d75892
+HKMC_Navi_ExSL.apk 98ed8950556d945e37de1176cbb01f9e
+HKMC_Navi_ExSL.odex 04f1113aee9de7af478ce6dda5eb52ad
+Iap2ServerApp.odex af81d21af8ef7a2db859c3255c21a5e1
