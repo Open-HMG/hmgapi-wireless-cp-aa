@@ -7,6 +7,9 @@ per distinct `featurexml.cfg`: apply, the expected result, a byte-for-byte resto
 `sitefind.py fits` for every recipe against the build's own libraries). No car has confirmed
 wireless CarPlay, Android Auto or turn-by-turn on these builds yet.
 
+With these, 52 of the 54 builds HMG-API has a map for are in the mod. Not yet: the Kia EV6 in
+Korea (260902) and India (260430), whose stock files haven't been checked.
+
 | Cars | Region | Firmware | Patch set | Recipes that fit | Off on this build |
 | --- | --- | --- | --- | --- | --- |
 | Tucson (and Hybrid, Plug-in Hybrid), Santa Cruz, Palisade 2023, Kona Electric 2022-23, Kona N, Elantra N, Venue (34 products) | CAN, USA | 260903 | `lx2pe` | AA TBT, CarPlay audio, CarPlay core, identification | - |
@@ -32,6 +35,17 @@ wireless CarPlay, Android Auto or turn-by-turn on these builds yet.
 | Carnival (1 product) | USA | 260507 | `nq5` | AA TBT, CarPlay audio, CarPlay core, audio converter, identification | - |
 | Telluride (1 product) | USA | 260507 | `nq5` | AA TBT, CarPlay audio, CarPlay core, audio converter, identification | - |
 | Niro EV (1 product) | USA | 260507 | `nq5` | AA TBT, CarPlay audio, CarPlay core, audio converter, identification | - |
+| G70 2023 (1 product) | KOR | 260902 | `genesis_se` | AA TBT, CarPlay audio, CarPlay core, identification | - |
+| G70 2024 (1 product) | MES | 260326 | `genesis_se` | AA TBT, CarPlay audio, CarPlay core, audio converter, identification | - |
+| Inster (1 product) | JPN | 260729 | `ax1ev_jp` | AA TBT, CarPlay audio, CarPlay core, identification | - |
+| Ioniq 6 (1 product) | KOR | 260902 | `ceev_kr` | AA TBT, CarPlay audio, CarPlay core, identification | - |
+| Ioniq 6 (1 product) | SGP | 260907 | `ceev_sg` | AA TBT, CarPlay audio, CarPlay core, identification | - |
+| Avante 2023+, Casper Electric, Porter II (8 products) | KOR | 260902 | `hmcse_kr` | AA TBT, CarPlay audio, CarPlay core, identification | - |
+| Stargazer Cartenz X (1 product) | IDN | 260907 | `ks_id` | AA TBT, CarPlay audio, CarPlay core, identification | - |
+| Creta 2025, Exter, Verna (4 products) | IND | 260430 | `hmcse_in` | AA TBT, CarPlay audio, CarPlay core, audio converter, identification | - |
+| Niro 2025, Bongo III (6 products) | KOR | 260902 | `kiase_kr` | AA TBT, CarPlay audio, CarPlay core, identification | - |
+| Niro EV (1 product) | CAN | 260206 | `sg225` | AA TBT, CarPlay audio, CarPlay core, audio converter, identification | - |
+| Creta Electric (1 product) | IND | 260902 | `hmc_in` | AA TBT, CarPlay audio, CarPlay core, identification | - |
 
 Where a build has no stock hotspot feature file (the Korean builds among them), HMG-API adds its
 own for this mod, as on the Korean Kia build; `test.sh` checks it on every build above.
