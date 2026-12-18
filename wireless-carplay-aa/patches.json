@@ -316,7 +316,15 @@
     "PU26.KOR.": "kiase_kr",
     "PUEV26.KOR.": "kiase_kr",
     "SG225EV.KOR.": "kiase_kr",
-    "SG225HEV.KOR.": "kiase_kr"
+    "SG225HEV.KOR.": "kiase_kr",
+    "IKPE2.MES.": "genesis_se",
+    "AX1EV.JPN.": "ax1ev_jp",
+    "CEEV.SGP.": "ceev_sg",
+    "KS.IDN.": "ks_id",
+    "SU2I25.IND.": "hmcse_in",
+    "SU2IT25.IND.": "hmcse_in",
+    "AI3PE.IND.": "hmcse_in",
+    "BN7IPE.IND.": "hmcse_in"
   },
   "stock": "patches/{set}/stock",
   "expect": "patches/{set}/expect",

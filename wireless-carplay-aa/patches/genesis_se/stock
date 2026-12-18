@@ -8,3 +8,8 @@ HKMC_BtSettings.odex d60a4eb4ed81c047656829d394840710
 HKMC_DiPO.odex dced5092a771f37f7cf8700698ebd8a9
 HKMC_GPM.odex a67765802e627ec5d0ac441ee4ce8836
 Iap2ServerApp.odex 9b26a6f16bf4f9633493b5107c0e7e86
+# MES 260326 (system image G5W_SYSTEM_GENESISSE_MES_0001_00_013_002_260326_153037), from the stock files.
+HKMC_BtSettings.odex d82e2f2ac98eb86a7cfb27c5af223494
+HKMC_DiPO.odex c6aa176ccf5d3f69cb2351335775df19
+HKMC_GPM.odex 4afea5c22ed1fd8a397aeac714a96a4d
+Iap2ServerApp.odex cbf9f8be9ca94a1a40e0eac39da0aa6b

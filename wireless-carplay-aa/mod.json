@@ -907,6 +907,59 @@
       "features": [
         "hmgapi.wifi"
       ]
+    },
+    {
+      "model": "IKPE2",
+      "region": "MES",
+      "firmware": "260326",
+      "features": [
+        "hmgapi.wifi"
+      ]
+    },
+    {
+      "model": "AX1EV",
+      "region": "JPN",
+      "firmware": "260729",
+      "features": [
+        "hmgapi.wifi"
+      ]
+    },
+    {
+      "model": "CEEV",
+      "region": "SGP",
+      "firmware": "260907",
+      "features": [
+        "hmgapi.wifi"
+      ]
+    },
+    {
+      "model": "KS",
+      "region": "IDN",
+      "firmware": "260907",
+      "features": [
+        "hmgapi.wifi"
+      ]
+    },
+    {
+      "model": [
+        "SU2I25",
+        "SU2IT25",
+        "AI3PE",
+        "BN7IPE"
+      ],
+      "region": "IND",
+      "firmware": "260430",
+      "features": [
+        "hmgapi.wifi"
+      ]
+    },
+    {
+      "model": "SU2IEV",
+      "region": "IND",
+      "firmware": "260902",
+      "features": [
+        "hmgapi.wifi"
+      ]
     }
   ],
   "parts": [

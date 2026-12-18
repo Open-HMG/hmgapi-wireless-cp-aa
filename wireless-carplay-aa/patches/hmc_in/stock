@@ -8,3 +8,8 @@ HKMC_BtSettings.odex 1cba77f67a5827a75fcd3ce633311748
 HKMC_DiPO.odex 1e035512e2898702f1d00c8fccac6b2f
 HKMC_GPM.odex 97252c2c839bcd2088eaf6120565c231
 Iap2ServerApp.odex 2a6e98df322951aa194041a56e3e5356
+# IND 260902 (system image HMC.IND.0000.V103.001.260902.195252), from the stock files.
+HKMC_BtSettings.odex 2221f5e195181e44a633594eedc713e1
+HKMC_DiPO.odex f9b1a9f86be2848f4d2b0a5f67fd61f7
+HKMC_GPM.odex 4a597dc9cc8f75e0d4117d4a207fc53d
+Iap2ServerApp.odex f05cd5d3221be86717abcb3dcd9a0148
