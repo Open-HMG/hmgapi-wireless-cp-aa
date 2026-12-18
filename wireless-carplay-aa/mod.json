@@ -859,6 +859,54 @@
       "features": [
         "hmgapi.wifi"
       ]
+    },
+    {
+      "model": "IKPE2",
+      "region": "KOR",
+      "firmware": "260902",
+      "features": [
+        "hmgapi.wifi"
+      ]
+    },
+    {
+      "model": "CEEV",
+      "region": "KOR",
+      "firmware": "260902",
+      "features": [
+        "hmgapi.wifi"
+      ]
+    },
+    {
+      "model": [
+        "AX1EV",
+        "AX1EVKEV",
+        "CN7HEVPE",
+        "CN7NPE",
+        "CN7PE",
+        "HR24",
+        "HR26",
+        "HREV26"
+      ],
+      "region": "KOR",
+      "firmware": "260902",
+      "features": [
+        "hmgapi.wifi"
+      ]
+    },
+    {
+      "model": [
+        "JAPE2",
+        "PU24",
+        "PU26",
+        "PUEV26",
+        "SG225EV",
+        "SG225HEV"
+      ],
+      "region": "KOR",
+      "firmware": "260902",
+      "features": [
+        "hmgapi.wifi"
+      ]
     }
   ],
   "parts": [
