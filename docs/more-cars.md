@@ -7,8 +7,9 @@ per distinct `featurexml.cfg`: apply, the expected result, a byte-for-byte resto
 `sitefind.py fits` for every recipe against the build's own libraries). No car has confirmed
 wireless CarPlay, Android Auto or turn-by-turn on these builds yet.
 
-With these, 52 of the 54 builds HMG-API has a map for are in the mod. Not yet: the Kia EV6 in
-Korea (260902) and India (260430), whose stock files haven't been checked.
+With these, 52 of the 54 builds HMG-API has a map for are in the mod, none of them partial:
+no part of the mod is off on any of them (the table's last column). Not yet: the Kia EV6 in Korea (260902) and India (260430), whose stock files haven't
+been checked.
 
 | Cars | Region | Firmware | Patch set | Recipes that fit | Off on this build |
 | --- | --- | --- | --- | --- | --- |
@@ -49,7 +50,8 @@ Korea (260902) and India (260430), whose stock files haven't been checked.
 
 Where a build has no stock hotspot feature file (the Korean builds among them), HMG-API adds its
 own for this mod, as on the Korean Kia build; `test.sh` checks it on every build above.
-On the US Kia 260903 builds the US products were there already; the Canadian ones are new.
+On the US Kia 260903 builds, the first US setups are in [kia-260903.md](kia-260903.md); the rest
+of their products and the Canadian ones are in the table above.
 Every build above has an Android Auto turn-by-turn recipe for its library. The G70's
 Canadian, US 260903 and Middle East builds, the Brazilian Hyundai build and the Indian V010
 build have libraries of their own, with recipes ported from the Ioniq 6's
