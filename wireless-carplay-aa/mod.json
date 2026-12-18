@@ -960,6 +960,14 @@
       "features": [
         "hmgapi.wifi"
       ]
+    },
+    {
+      "model": "SG225EV",
+      "region": "CAN",
+      "firmware": "260206",
+      "features": [
+        "hmgapi.wifi"
+      ]
     }
   ],
   "parts": [
