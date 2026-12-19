@@ -992,7 +992,8 @@
     "com.hkmc.software.connectivity.androidauto_wireless"
   ],
   "wifi": {
-    "projection": true
+    "projection": true,
+    "hotspot": true
   },
   "logs": {
     "tags": [

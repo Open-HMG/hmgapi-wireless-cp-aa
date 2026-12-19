@@ -50,6 +50,9 @@ been checked.
 
 Where a build has no stock hotspot feature file (the Korean builds among them), HMG-API adds its
 own for this mod, as on the Korean Kia build; `test.sh` checks it on every build above.
+On those builds the unit never powers the Wi-Fi chip until the hotspot feature is on, so the
+mod asks HMG-API for the hotspot (`"wifi": {"hotspot": true}`) as well as the projection AP:
+that's what lets HMG-API 1.1.0 count an unpowered chip as Wi-Fi when it checks the car.
 On the US Kia 260903 builds, the first US setups are in [kia-260903.md](kia-260903.md); the rest
 of their products and the Canadian ones are in the table above.
 Every build above has an Android Auto turn-by-turn recipe for its library. The G70's
