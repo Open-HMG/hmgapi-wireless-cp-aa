@@ -39,7 +39,7 @@ For the full list of model codes and firmware the installer accepts, see
 ## Install and connect
 
 1. Install or update HMG-API. Mod version **3.0** requires **HMG-API
-   1.1.0-rc.8 or newer**. [HMG-API installation guide](https://github.com/Open-HMG/HMG-API/wiki/Installing-HMG-API)
+   2.0.0 or newer** (on HMG-API 1.1, stay on 2.2). [HMG-API installation guide](https://github.com/Open-HMG/HMG-API/wiki/Installing-HMG-API)
 2. Download `wireless-carplay-aa-<version>.zip` and copy it, still zipped, into
    `HMGAPI/updates/` on a USB stick. [Mod releases](https://github.com/Open-HMG/hmgapi-wireless-cp-aa/releases)
 3. Plug in the stick. In HMG-API, select **Check USB updates**, then **Wireless
@@ -51,10 +51,7 @@ For the full list of model codes and firmware the installer accepts, see
 5. With Bluetooth and Wi-Fi on, open **Phone Projection → Device Connections**
    on the head unit and pair the phone.
 
-**Alternative NEMESIS installation path**
-Users can extract `wireless-carplay-aa-<version>-nemesis.zip` to the
-root of a USB stick and confirm the install in NEMESIS Manager. HMG-API must
-already be installed. The guide also covers adb, updates and removal.
+The guide also covers adb, updates and removal:
 [Installing and removing mods](https://github.com/Open-HMG/HMG-API/wiki/Installing-and-removing-mods)
 
 Updates require the same author key as the installed copy. If you installed a

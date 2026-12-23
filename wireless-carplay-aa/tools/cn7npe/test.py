@@ -1,7 +1,5 @@
 #!/usr/bin/env python3
 """CN7NPE checks with the pinned SDK engine and synthetic stock; no car access."""
-import fnmatch
-import json
 import os
 from pathlib import Path
 import shutil
@@ -9,7 +7,6 @@ import subprocess
 import sys
 import tempfile
 from types import SimpleNamespace
-import zipfile
 
 
 MOD = Path(__file__).resolve().parents[2]
@@ -164,22 +161,3 @@ with tempfile.TemporaryDirectory(prefix="cn7npe-wireless-test-") as temporary:
     assert snapshot(root / "system") == occupied
     print("ok    CN7NPE: missing Wi-Fi and foreign converter refused without writes")
 
-    package = work / "fixture.zip"
-    with zipfile.ZipFile(package, "w") as archive:
-        archive.writestr("mod.json", (MOD / "mod.json").read_bytes())
-        archive.writestr("META-HMGAPI/signature", "metadata fixture, not installable")
-    subprocess.run(["sh", str(SDK / "bin/mknemesismod.sh"), str(package), str(work)], check=True,
-                   capture_output=True, text=True)
-    version = json.loads((MOD / "mod.json").read_text())["version"]
-    with zipfile.ZipFile(work / ("wireless-carplay-aa-" + version + "-nemesis-package.zip")) as archive:
-        fields = dict(line.split("=", 1) for line in archive.read("NEMESIS.data").decode().splitlines()
-                      if "=" in line)
-        # NEMESIS before 1.16.9 takes at most 255 characters, so the SDK widens a long list (here to
-        # any model per region and firmware); HMG-API's own "system" check still limits the cars.
-        assert len(fields["os"].strip('"')) <= 255
-        patterns = fields["os"].strip('"').split(",")
-        assert any(fnmatch.fnmatchcase(PRODUCT, pattern) for pattern in patterns)
-        assert not any(fnmatch.fnmatchcase(PRODUCT.replace("260903", "260101"), p) for p in patterns)
-        assert not any(fnmatch.fnmatchcase(PRODUCT.replace("USA", "KOR"), p) for p in patterns)
-        assert archive.read("mod/package.zip") == package.read_bytes()
-    print("ok    CN7NPE: SDK-generated NEMESIS compatibility and embedded package")

@@ -2,17 +2,12 @@
   "id": "wireless-carplay-aa",
   "name": "Wireless CarPlay + Android Auto",
   "version": "3.0.0-beta.1",
-  "hmgapi": ">=1.1.0-rc.8",
+  "hmgapi": ">=2.0.0",
   "authors": [
     "VysseCodes"
   ],
   "license": "AGPL-3.0",
   "repo": "https://github.com/Open-HMG/hmgapi-wireless-cp-aa",
-  "nemesis_conflicts": [
-    "wireless.projection",
-    "projection.tbt",
-    "enhanced.projection"
-  ],
   "description": "Wireless CarPlay and Android Auto on the head unit's hotspot. From 3.0, turn-by-turn on the cluster and HUD is its own mod, Phone Turn-by-Turn (projection-tbt): update this one first, then install that one to keep it.",
   "api": {
     "packages": [
@@ -794,11 +789,23 @@
       ]
     },
     {
+      "product": [
+        "AI3.IND.0000.V010.",
+        "AI3.IND.0000.V102.",
+        "BI3PE.IND.0000.V010.",
+        "BI3PE.IND.0000.V102.",
+        "BN7.IND.0000.V010.",
+        "BN7.IND.0000.V102.",
+        "NX4.IND.0000.V010.",
+        "NX4.IND.0000.V102."
+      ],
+      "firmware": "260430",
+      "features": [
+        "hmgapi.wifi"
+      ]
+    },
+    {
       "model": [
-        "AI3",
-        "BI3PE",
-        "BN7",
-        "NX4",
         "SU2IEV",
         "SU2ILWBFL"
       ],
@@ -989,8 +996,7 @@
     "com.hkmc.software.connectivity.androidauto_wireless"
   ],
   "wifi": {
-    "projection": true,
-    "hotspot": true
+    "projection": true
   },
   "logs": {
     "tags": [
