@@ -1,8 +1,16 @@
 # Wireless CarPlay + Android Auto for HMG-API
 
 Use wireless CarPlay and Android Auto on a compatible Gen5W head unit through the
-car's own Wi-Fi hotspot. The mod also brings experimental phone navigation (turn-by-turn) to the instrument
-cluster and head-up display (HUD) on compatible hardware and firmware.
+car's own Wi-Fi hotspot.
+
+> **Turn-by-turn moved (from 3.0).** Your phone's directions on the instrument cluster
+> and HUD are now their own mod,
+> [Phone Turn-by-Turn](https://github.com/Open-HMG/projection-tbt), which works
+> for wired phones too. Install it next to this one to keep them, after updating this mod
+> to 3.0 (next to 2.x, which still has the same hooks, it would turn this mod off). It takes
+> over the turn-by-turn settings you had here. Versions 2.x of this mod still include
+> turn-by-turn. **3.0 is set up but not released**, and hasn't been on
+> a car yet. More in [Updating from 2.x](#updating-from-2x-turn-by-turn-is-its-own-mod).
 
 [Download the mod](https://github.com/Open-HMG/hmgapi-wireless-cp-aa/releases) ·
 [Confirmed cars](#confirmed-cars) ·
@@ -30,8 +38,8 @@ For the full list of model codes and firmware the installer accepts, see
 
 ## Install and connect
 
-1. Install or update HMG-API. Mod version **2.2.0-rc.8** requires **HMG-API
-   1.1.0-rc.6 or newer**. [HMG-API installation guide](https://github.com/Open-HMG/HMG-API/wiki/Installing-HMG-API)
+1. Install or update HMG-API. Mod version **3.0** requires **HMG-API
+   1.1.0-rc.8 or newer**. [HMG-API installation guide](https://github.com/Open-HMG/HMG-API/wiki/Installing-HMG-API)
 2. Download `wireless-carplay-aa-<version>.zip` and copy it, still zipped, into
    `HMGAPI/updates/` on a USB stick. [Mod releases](https://github.com/Open-HMG/hmgapi-wireless-cp-aa/releases)
 3. Plug in the stick. In HMG-API, select **Check USB updates**, then **Wireless
@@ -54,6 +62,26 @@ test build signed with a different key, remove it and apply the removal before
 installing the release. To uninstall an app-installed copy, choose **Remove**
 in HMG-API and tap **Apply changes** to restore the files the mod changed.
 
+## Updating from 2.x: turn-by-turn is its own mod
+
+From 3.0, this mod only does the wireless connection. Directions on the cluster and HUD
+are [Phone Turn-by-Turn](https://github.com/Open-HMG/projection-tbt)
+(`projection-tbt`). To keep them:
+
+1. **Update this mod to 3.0 first.**
+2. **Then install Phone Turn-by-Turn** (its first release, 1.0.0-beta.1, comes out with
+   3.0.0-beta.1). Installed next to 2.x, it turns this mod's hooks off (2.x has the same
+   turn-by-turn hooks, and HMG-API loads only one), so wireless stops until this mod is 3.0.
+3. Your turn-by-turn settings come with you: Phone Turn-by-Turn takes over the ones you
+   had in this mod the first time it starts (they're under **Phone Turn-by-Turn** in the
+   HMG-API app from then on).
+
+Don't want turn-by-turn? Update to 3.0 and stop there. Going back: remove Phone
+Turn-by-Turn first, then install 2.2, which has turn-by-turn built in.
+
+Using the EV models mod (`egmp-aa-ev`)? It isn't ready for 3.0 yet: stay on 2.x until an
+`egmp-aa-ev` release says it works with Wireless 3.0.
+
 ## Features and settings
 
 Open the mod in HMG-API to change its settings. Tap **Save settings** before
@@ -65,10 +93,10 @@ Open the mod in HMG-API to change its settings. Tap **Save settings** before
 - **Phone Projection** opens **Device Connections** from the settings menu on US
   and Canadian builds. USB drives and hubs can stay plugged in without
   triggering wired Android Auto.
-- **Experimental: Turn-by-turn directions** appear on the cluster and HUD where supported.
-  Android Auto guidance requires a matching firmware recipe. For an AR HUD, try
-  the optional **Turns in the car's own format (AR HUD arrow, distance bar)**
-  setting. [AR HUD behavior and test coverage](docs/ar-hud.md)
+- **Turn-by-turn directions** on the cluster and HUD come from the
+  [Phone Turn-by-Turn](https://github.com/Open-HMG/projection-tbt) mod. With both
+  installed, this mod keeps the iPhone's route guidance flowing after wireless CarPlay's
+  Bluetooth-to-Wi-Fi handover. [How the two mods work together](docs/tbt-contract.md)
 - **Experimental: Park and reconnect** ends the wireless session when you park and leave so
   calls and audio return to your phone. When you start the car, the head unit
   asks the last phone to reconnect. Pick another phone in **Device Connections**
@@ -89,10 +117,34 @@ Open the mod in HMG-API to change its settings. Tap **Save settings** before
   [Open a mod issue](https://github.com/Open-HMG/hmgapi-wireless-cp-aa/issues/new/choose) ·
   [Export a Car Report](https://github.com/Open-HMG/HMG-API/wiki/Car-Report)
 
+## Hook points this mod is waiting for
+
+| For | Point | Where it stands |
+|---|---|---|
+| The USB port's power cycle a few seconds into a wireless CarPlay session (issue #372 in HMG-API) | `dipo.service.reset_usb` | [HMG-API #392](https://github.com/Open-HMG/HMG-API/pull/392), open |
+
 ## Contributing
 
 Build and test the mod, add hook points, or integrate another mod with the
 CarPlay identification API. [Contributor guide](CONTRIBUTING.md)
+
+## Credits
+
+- **[VysseCodes](https://github.com/VysseCodes)**: this mod,
+  [HMG-API](https://github.com/Open-HMG/HMG-API) and, before them,
+  [HMG Leafia Plus](https://github.com/VysseCodes/HMG-Leafia-Plus): the CarPlay Bluetooth
+  bridge, the Wi-Fi session and audio patches, and the audio converter.
+- **[xwtk](https://github.com/xwtk)**: [NEMESIS](https://github.com/xwtk/hmg_nemesis) and
+  its package *Enable Wireless Features* (`wireless.projection`), which the hotspot and
+  feature changes build on.
+- **[Isaac Wisdom](https://github.com/isaacwisdom)**: the shared CarPlay identity API,
+  CarPlay fixes and reviews.
+- **Bryan Lieberman, AwsomeFox, SafariForest, lemoyneiv, mantene, hwjang1, Weab-chan,
+  Narayan, Joshua Auger, Ian Fisher, DrTaru, Conor McBride** and everyone else in this
+  repository's history (`git shortlog -sn`), and the owners who tested builds and sent
+  Car Reports.
+- **[zpoon](https://github.com/zpoon)** ([Evergreen](https://github.com/zpoon/gen5w-Evergreen))
+  for reviews and fixes across Open-HMG.
 
 ## License
 
