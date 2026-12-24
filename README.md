@@ -42,8 +42,8 @@ For the full list of model codes and firmware the installer accepts, see
    2.0.0 or newer** (on HMG-API 1.1, stay on 2.2). [HMG-API installation guide](https://github.com/Open-HMG/HMG-API/wiki/Installing-HMG-API)
 2. Download `wireless-carplay-aa-<version>.zip` and copy it, still zipped, into
    `HMGAPI/updates/` on a USB stick. [Mod releases](https://github.com/Open-HMG/hmgapi-wireless-cp-aa/releases)
-3. Plug in the stick. In HMG-API, select **Check USB updates**, then **Wireless
-   CarPlay + Android Auto**. On the main screen, tap **Apply changes**. Restart the
+3. Plug in the stick. In HMG-API's **Updates**, select **Check the USB stick**,
+   then **Wireless CarPlay + Android Auto**. On the main screen, tap **Apply changes**. Restart the
    head unit if prompted.
 4. Remove the installation stick. If the phone was already paired, delete it
    from **Device Connections** on the head unit. On the phone, forget the car in
