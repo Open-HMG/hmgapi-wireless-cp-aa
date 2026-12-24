@@ -21,6 +21,15 @@ lib=$H/stock/neev_kr/lib/libCarPlayAudio.so; rc=$R/carplay-audio-formats.recipe
 if [ -f "$lib" ] && [ -x $L ] && $L apply $rc "$lib" "$CP/audio-260903.so" >/dev/null; then
     set -- "$@" "$lib" "$CP/audio-260903.so" $rc
 fi
+# the two other libCarPlayAudio builds: a9c46968 (the US and Canadian hmc and kmc builds on
+# 260206 and 260507) and a5918470 (the US hmc and kmc builds on 260903, the Korean ones on
+# 260902). The recipe's regions and every function its new code calls are the same there
+for x in hmc-can-260206:a9c46968 kmc2-kor-260902:a5918470; do
+    lib=$H/stock/${x%%:*}/lib/libCarPlayAudio.so; rc=$R/carplay-audio-formats.recipe
+    if [ -f "$lib" ] && [ -x $L ] && $L apply $rc "$lib" "$CP/audio-${x#*:}.so" >/dev/null; then
+        set -- "$@" "$lib" "$CP/audio-${x#*:}.so" $rc
+    fi
+done
 # its libCarPlayCore (ef49c09b) gets only the frame wait, from its own recipe, listed first;
 # on 260507's library that recipe must not match (carplay-core-wifi runs there)
 lib=$H/stock/neev_kr/lib/libCarPlayCore.so; rc=$R/carplay-core-frames-ef49c09b.recipe

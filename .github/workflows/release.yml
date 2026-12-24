@@ -1,6 +1,6 @@
 # A release from a tag v<version>, refused unless it's wireless-carplay-aa/mod.json's
 # version: CI on the tag (HMG-API's mod workflow), then the package signed with the author
-# key, its NEMESIS packages and SHA256SUMS, attached to a *draft* GitHub release.
+# key and SHA256SUMS, attached to a *draft* GitHub release.
 # Publishing it stays a person's call (none before HMG-API 1.0.3). The run's summary
 # has the tools/catalog.py add command for the catalogue PR in HMG-API.
 #
@@ -31,7 +31,7 @@ jobs:
 
   ci:
     needs: version
-    uses: Open-HMG/HMG-API/.github/workflows/mod.yml@a1830a83a8ad4bf3377be32e9064c5018947a2f6
+    uses: Open-HMG/HMG-API/.github/workflows/mod.yml@64bd9d5157bdcc4c4a1fa203cbb7da030da1a79b
 
   release:
     needs: ci
@@ -113,7 +113,7 @@ jobs:
           test -s "$k/mod.key" || { echo "MOD_KEY is missing (the release environment's secret)"; exit 1; }
           echo "MOD_KEY_FILE=$k/mod.key" >> "$GITHUB_ENV"
 
-      - name: Signed package and NEMESIS packages
+      - name: Signed package
         run: .github/release.sh "$GITHUB_REF_NAME" "$MOD_KEY_FILE"
 
       - name: Forget the key

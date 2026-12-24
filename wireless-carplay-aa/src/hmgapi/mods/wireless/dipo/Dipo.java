@@ -25,8 +25,8 @@ import hmgapi.hook.Points;
  * libraries (com.tcc.iap2, com.broadcom.bt). Wireless.appLoaded starts it.
  *
  * Native patches (in memory, the files stay stock): libCarPlayCore takes Wi-Fi sessions
- * ("bridge"); libCarPlayAudio offers AAC/Opus on Wi-Fi and libCarPlayUtils sends its
- * audio conversion to the mod's libleafiaaac.so ("audio").
+ * ("bridge"); libCarPlayAudio offers AAC/Opus on Wi-Fi and 48 kHz music on USB too, and
+ * libCarPlayUtils sends its audio conversion to the mod's libleafiaaac.so ("audio").
  *
  * Bridge ("bridge"): wireless CarPlay's Bluetooth bridge (Bridge), plus what DiPO needs
  * for it: its own wireless CarPlay off (that's Hyundai's, not this one), its iAP2
@@ -104,7 +104,7 @@ public final class Dipo {
         // the CarPlay libraries, patched in memory once DiPO loads them (files stay stock)
         if (bridge) m.nativePatch(a, "libCarPlayCore.so");   // AirPlay sessions over Wi-Fi
         if (m.settingBoolean("audio", true)) {
-            m.nativePatch(a, "libCarPlayAudio.so");   // offer AAC and Opus on Wi-Fi
+            m.nativePatch(a, "libCarPlayAudio.so");   // offer AAC and Opus on Wi-Fi, 48 kHz music on USB too
             m.nativePatch(a, "libCarPlayUtils.so");   // its AudioConverter calls go to libleafiaaac.so
         }
         if (!bridge) return;

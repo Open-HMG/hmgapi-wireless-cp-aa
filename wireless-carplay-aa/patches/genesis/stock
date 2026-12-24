@@ -1,0 +1,25 @@
+# CAN 260903 (system image GENESIS.USA.1000.V016.010.260903.162511), from the stock files.
+HKMC_BtSettings.odex 4c1d13538a4a0ade9e923390d5d079f0
+HKMC_DiPO.odex 767971ac692d1f8bf005594bc22142eb
+HKMC_GPM.odex 4f31a919cbca521f380ac4f1e95542a8
+Iap2ServerApp.odex 06fb3a2169e8ae6f2a5764dd3148dd5e
+# KOR 260902 (system image GENESIS.KOR.0000.V039.001.260902.181148), from the stock files.
+HKMC_BtSettings.odex 235340cdb3f1fff8f6afc00b263a6319
+HKMC_DiPO.odex c5bb1502eed018c9d13e87167a4cec3f
+HKMC_GPM.odex d8905fa58017472706b69c88abc46917
+Iap2ServerApp.odex 9b26a6f16bf4f9633493b5107c0e7e86
+# BRA 260415 (system image GENESIS.BRA.0000.V008.001.260415.092948), from the stock files.
+HKMC_BtSettings.odex 0fb91921b1a93193195bf3a7b7cbdb31
+HKMC_DiPO.odex 4cc534ff62a2daae387d835252bd083c
+HKMC_GPM.odex 1543b0833a10c53190e822c21631e293
+Iap2ServerApp.odex 44c001b1a633fa5600075c6e8371700d
+# MES 260326 (system image GENESIS.MES.0000.V013.002.260326.150932), from the stock files.
+HKMC_BtSettings.odex 814d1483f33a89e10f4d93aab6306bab
+HKMC_DiPO.odex 86dcd519e50c51bf7eb0644e65de80fe
+HKMC_GPM.odex 0cd28cf1a3e749edc274b5dbdd6afe7e
+Iap2ServerApp.odex cbf9f8be9ca94a1a40e0eac39da0aa6b
+# USA 260507 (system image GENESIS.USA.1000.V015.012.260507.095620), from the stock files.
+HKMC_BtSettings.odex 1e1d1588aa13f9fd885198205b59e586
+HKMC_DiPO.odex 9f8f3fe2c7ddacbf7e7eb28e5a4be7dc
+HKMC_GPM.odex 9d991b5ef563a20d0b3543df113ef6a8
+Iap2ServerApp.odex 1b1af561ab9c83de765cd2580ee8bbee

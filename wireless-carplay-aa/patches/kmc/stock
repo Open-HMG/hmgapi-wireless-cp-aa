@@ -5,3 +5,8 @@ HKMC_BtSettings.odex 97d0a9b4aa5e98dd7eb1435fc81d85cb
 HKMC_DiPO.odex edc6f75f5ccf79b63dc85a0902b63d91
 HKMC_GPM.odex 684183c9d0ef4c5b87f8ba42c94962c8
 Iap2ServerApp.odex 381b49afb7d28e03b390e2a220602252
+# US 260903 (system image KMC.USA.1000, the same 24 products), from the stock files.
+HKMC_BtSettings.odex dec494757573d2edd46a2a404f2340a1
+HKMC_DiPO.odex d4dda168eedda0049392c1dae9d874ea
+HKMC_GPM.odex 71758cadedd1d5ca8cc4152ee9e4b373
+Iap2ServerApp.odex ba5aa7811b2864fcbb7f28eef6af92bd
