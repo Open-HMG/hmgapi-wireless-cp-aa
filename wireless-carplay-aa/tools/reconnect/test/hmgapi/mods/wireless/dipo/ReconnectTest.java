@@ -167,7 +167,7 @@ public final class ReconnectTest {
             FAILED_AA = "Android Auto didn't connect. Turn Bluetooth off and on again on the phone.",
             AUTO_AA = "Android Auto didn't start. To try again, tap Phone Projection on the home screen.",
             HOME_AA = "The car is using your home Wi-Fi, so Android Auto can't connect now. It reconnects when the car leaves home Wi-Fi.",
-            BUSY = "An update is downloading over your home Wi-Fi. To switch anyway, tap Phone Projection, then Reconnect again.";
+            BUSY = "HMG-API is busy with updates over your home Wi-Fi. To switch anyway, tap Phone Projection, then Reconnect again.";
 
     public static void main(String[] a) {
         byItself();
@@ -426,10 +426,10 @@ public final class ReconnectTest {
         g = home(android(), true);
         g.takeAnswer = "busy";
         g.press();
-        eq("an update is downloading: asked first", "[take] [" + SWITCHING + ", " + BUSY + "]", g.takes + " " + g.told);
+        eq("HMG-API is checking for or downloading updates: asked first", "[take] [" + SWITCHING + ", " + BUSY + "]", g.takes + " " + g.told);
         g.run(30);
         eq("...nothing switched", "[] 0", g.connects + " " + g.starts);
-        check("...the popup says so", g.popup().startsWith("An update is downloading"));
+        check("...the popup says so", g.popup().startsWith("HMG-API is busy with updates"));
         g.press();
         eq("...a second press within a minute switches anyway", "[take, anyway]", g.takes.toString());
         g = home(android(), true);
@@ -459,6 +459,20 @@ public final class ReconnectTest {
         h.letGoOnTake = true;
         h.press().run(20);
         eq("the radio is free already: the hotspot, then the phone", "[take] 1 [5:connect]", h.takes + " " + h.starts + " " + h.connects);
+        // the car just switched on: "held" (an earlier HMG-API), but home Wi-Fi is still giving the radio back
+        final Fake w = home(android(), true);
+        w.takeAnswer = "held";
+        w.press();
+        w.at(8000, new Runnable() {
+            public void run() {
+                w.home = false;
+                w.up();
+            }
+        });
+        w.run(7);
+        eq("held while home Wi-Fi still has it: waits, no failure said", "0 [] [" + SWITCHING + "]", w.starts + " " + w.connects + " " + w.told);
+        w.run(10);
+        eq("...then the phone", "[10:connect] [" + SWITCHING + "]", w.connects + " " + w.told);
         final Fake n = home(android(), true);
         n.takeAnswer = "no: home Wi-Fi is off";
         n.letGoOnTake = true;
@@ -649,7 +663,7 @@ public final class ReconnectTest {
         eq("...CarPlay's name", "The car is using your home Wi-Fi. Tap Reconnect to switch back and start CarPlay. [Reconnect]", home(iphone(true), true).popup());
         f.takeAnswer = "busy";
         f.press();
-        eq("popup: an update is downloading", "An update is downloading over your home Wi-Fi. Tap Reconnect again to switch anyway and start Android Auto. [Reconnect]", f.popup());
+        eq("popup: HMG-API is checking for or downloading updates", "HMG-API is busy with updates over your home Wi-Fi. Tap Reconnect again to switch anyway and start Android Auto. [Reconnect]", f.popup());
         f.run(61);
         check("...for a minute", f.popup().startsWith("The car is using your home Wi-Fi."));
         f.press().popup();

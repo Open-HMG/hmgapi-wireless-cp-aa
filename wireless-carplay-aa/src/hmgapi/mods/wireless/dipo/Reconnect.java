@@ -135,8 +135,8 @@ final class Reconnect {
             POPUP_TRYING = "%s is connecting. This can take a minute.",
             NO_LINK = "%s can't reach your phone. Turn Bluetooth off and on again on the phone.",
             HOME = "The car is using your home Wi-Fi, so %s can't connect now. It reconnects when the car leaves home Wi-Fi.",
-            POPUP_BUSY = "An update is downloading over your home Wi-Fi. Tap Reconnect again to switch anyway and start %s.",
-            BUSY = "An update is downloading over your home Wi-Fi. To switch anyway, tap Phone Projection, then Reconnect again.",
+            POPUP_BUSY = "HMG-API is busy with updates over your home Wi-Fi. Tap Reconnect again to switch anyway and start %s.",
+            BUSY = "HMG-API is busy with updates over your home Wi-Fi. To switch anyway, tap Phone Projection, then Reconnect again.",
             SWITCHING = "Switching from home Wi-Fi…",
             CONNECTING = "Connecting %s…",
             NO_HOTSPOT = "The car's hotspot didn't start, so %s can't connect.",
@@ -273,7 +273,7 @@ final class Reconnect {
     /**
      * The owner wants the phone: home Wi-Fi lets go of the radio, or, with the car just switched off,
      * doesn't take it while the phone is still connecting. So on every press, and only ever from one.
-     * True: go on now ("held", or "no: ...": then the hotspot itself says whether it can be on).
+     * True: go on now ("held" with home Wi-Fi off the radio, or "no: ...": then the hotspot itself says whether it can be on).
      */
     private boolean takeRadio() {
         // only once the popup has said so: the second click of a double tap waits behind take() and comes right after it
@@ -282,7 +282,7 @@ final class Reconnect {
         busySaid = false;
         String r = host.take(anyway);
         host.log("the radio from home Wi-Fi" + (anyway ? " (anyway)" : "") + ": " + r);
-        if ("switching".equals(r)) {
+        if ("switching".equals(r) || "held".equals(r) && host.homeWifi()) {   // or held, but the hotspot isn't back yet
             waitForHotspot(TAKE_MS, false);
             return false;
         }
