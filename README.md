@@ -94,10 +94,12 @@ Open the mod in HMG-API to change its settings. Tap **Save settings** before
   [Phone Turn-by-Turn](https://github.com/Open-HMG/projection-tbt) mod. With both
   installed, this mod keeps the iPhone's route guidance flowing after wireless CarPlay's
   Bluetooth-to-Wi-Fi handover. [How the two mods work together](docs/tbt-contract.md)
-- **Experimental: Park and reconnect** ends the wireless session when you park and leave so
-  calls and audio return to your phone. When you start the car, the head unit
-  asks the last phone to reconnect. Pick another phone in **Device Connections**
-  to switch.
+- **Reconnect** helps when wireless Android Auto or CarPlay didn't come up, or stopped
+  because the car went over to your home Wi-Fi. Tap **Phone Projection** on the home screen:
+  the car's popup says what is wrong and has a **Reconnect** button. Switching back from home
+  Wi-Fi needs an HMG-API version that can do it; without it the popup says to wait until the
+  car leaves home Wi-Fi. The mod also tries once by itself each time the car's hotspot starts
+  late.
 
 ## Troubleshooting
 
@@ -106,6 +108,8 @@ Open the mod in HMG-API to change its settings. Tap **Save settings** before
   by default. Tap **Save settings**, then **Apply changes**, and retry.
   [CarPlay setup notes](docs/cn7npe-usa-260903.md) ·
   [Android Auto setup notes](docs/ioniq6-can-260206.md)
+- **It connected before, but not now.** Tap **Phone Projection** on the home screen, then
+  **Reconnect**. If that doesn't help, turn Bluetooth off and on again on the phone.
 - **HMG-API says the hook map is missing.** Send a Car Report to
   [HMG-API](https://github.com/Open-HMG/HMG-API/issues/new/choose).
 - **Need more help?** Use **Add my car** if the car or firmware is missing from

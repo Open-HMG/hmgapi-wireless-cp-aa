@@ -1,0 +1,331 @@
+package hmgapi.mods.wireless.dipo;
+
+import android.bluetooth.BluetoothDevice;
+import android.content.BroadcastReceiver;
+import android.content.Context;
+import android.content.Intent;
+import android.content.IntentFilter;
+import android.net.wifi.WifiManager;
+import android.os.Handler;
+import android.os.HandlerThread;
+import android.os.SystemClock;
+
+import com.broadcom.bt.hfdevice.hfbtcm.HfDeviceBTCMManager;
+
+import org.json.JSONObject;
+
+import java.io.File;
+import java.io.FileInputStream;
+import java.lang.reflect.InvocationTargetException;
+import java.lang.reflect.Method;
+
+import hmgapi.hook.LoadedApp;
+import hmgapi.hook.MethodHook;
+import hmgapi.hook.ModContext;
+import hmgapi.hook.Notices;
+import hmgapi.hook.Wifi;
+
+/**
+ * Reconnect's Android side, in DiPO for both phones: DiPO always runs, as the system user, and
+ * can reach the hotspot, the Bluetooth manager, Phone Projection's manager and the CarPlay
+ * bridge; the popup's own app can't. Everything runs on one thread of its own, since a call
+ * into the Bluetooth manager can take 12 s while it looks for phones that aren't there.
+ *
+ * The popup (popup.ReconnectPopup, in com.mobis.system) asks with ASK and gets ANSWER back; its
+ * button sends PRESS. Plain broadcasts, not an ordered one with a result: Android would count
+ * our wait for the Bluetooth manager against DiPO.
+ */
+final class ReconnectHost implements Reconnect.Host {
+    /** the same words in popup.ReconnectPopup (an app part can't refer to another part's classes) */
+    static final String ASK = "hmgapi.mods.wireless.RECONNECT_ASK", ANSWER = "hmgapi.mods.wireless.RECONNECT_ANSWER",
+            PRESS = "hmgapi.mods.wireless.RECONNECT", TEXT = "text", BUTTON = "button";
+    static final String POPUP_APP = "com.mobis.system";
+    /** ASK and PRESS only from an app that holds this (the popup's does) */
+    static final String FROM_POPUP = "android.permission.BLUETOOTH";
+
+    private static final String WHO = "wireless-carplay-aa";
+    private static final String AP_CHANGED = "android.net.wifi.WIFI_AP_STATE_CHANGED", AP_STATE = "wifi_state";
+    private static final int AP_DISABLING = 10, AP_ENABLING = 12, AP_ENABLED = 13, MODE_PROJECTION = 2;
+    /** home Wi-Fi's state, from HMG-API's keeper: rewritten at least every 20 s, old news after 60 s */
+    private static final File HOME_WIFI = new File("/data/hmgapi/public/wifi.json");
+    private static final long HOME_FRESH_MS = 60000;
+
+    private final ModContext mod;
+    private final Context context;
+    private final Handler handler;
+    private final PhoneProjection projection;
+    private final boolean carPlay;
+    private final Method take;
+    private final Reconnect logic = new Reconnect(this);
+    private volatile HfDeviceBTCMManager btcm;
+    /** any CarPlay session DiPO has, a wired one included (the bridge may be off and not know) */
+    private volatile boolean carPlayUp;
+    /** the projection hotspot, as its last broadcast said */
+    private boolean hotspotUp;
+
+    /** Dipo.start, with the setting on */
+    static void start(ModContext mod, LoadedApp app, boolean bridge) {
+        try {
+            if (app.context == null) throw new IllegalStateException("DiPO has no context yet");
+            new ReconnectHost(mod, app, bridge).listen(app.classLoader);
+        } catch (Throwable t) {
+            mod.error("reconnect: off", t);
+        }
+    }
+
+    private ReconnectHost(ModContext mod, LoadedApp app, boolean bridge) {
+        this.mod = mod;
+        context = app.context;
+        carPlay = bridge;
+        HandlerThread t = new HandlerThread("hmgapi-reconnect");
+        t.start();
+        handler = new Handler(t.getLooper());
+        projection = new PhoneProjection(context);
+        take = takeMethod();
+    }
+
+    /** Wifi.takeForProjection(String, boolean): newer than the SDK this mod builds with, and than some 2.0 betas */
+    private static Method takeMethod() {
+        try {
+            return Wifi.class.getMethod("takeForProjection", String.class, boolean.class);
+        } catch (Throwable t) {
+            return null;
+        }
+    }
+
+    private void listen(ClassLoader cl) {
+        // next to the bridge's own hooks on these points: with the bridge off they're the only ones
+        mod.hook(cl, "dipo.btcm.register_listener", new MethodHook() {
+            @Override
+            protected void afterHookedMethod(Param p) {
+                btcm = (HfDeviceBTCMManager) p.thisObject;
+            }
+        });
+        mod.hook(cl, "dipo.carplay.session_started", new MethodHook() {
+            @Override
+            protected void beforeHookedMethod(Param p) {
+                carPlayUp = true;
+            }
+        });
+        mod.hook(cl, "dipo.carplay.session_finalized", new MethodHook() {
+            @Override
+            protected void beforeHookedMethod(Param p) {
+                carPlayUp = false;
+            }
+        });
+        context.registerReceiver(new BroadcastReceiver() {
+            @Override
+            public void onReceive(Context c, Intent i) {
+                boolean up = i.getIntExtra(AP_STATE, -1) == AP_ENABLED && mode() == MODE_PROJECTION;
+                boolean wentOff = hotspotUp && !up;   // not each step of one that is just starting
+                hotspotUp = up;
+                if (isInitialStickyBroadcast()) {
+                    logic.hotspotWas(up);
+                    return;
+                }
+                if (wentOff && carPlay) Bridge.hotspotOff();
+                if (mod.enabled()) logic.hotspot(up);
+                else logic.hotspotWas(up);
+            }
+        }, new IntentFilter(AP_CHANGED), null, handler);
+        final Runnable answer = new Runnable() {
+            @Override
+            public void run() {
+                answer();
+            }
+        };
+        IntentFilter f = new IntentFilter(ASK);
+        f.addAction(PRESS);
+        context.registerReceiver(new BroadcastReceiver() {
+            @Override
+            public void onReceive(Context c, Intent i) {
+                if (!mod.enabled()) return;
+                if (PRESS.equals(i.getAction())) {
+                    try {
+                        logic.press();
+                    } catch (Throwable t) {
+                        mod.error("reconnect: press", t);
+                    }
+                    return;
+                }
+                handler.removeCallbacks(answer);   // asks that queued up while we waited get one answer
+                handler.post(answer);
+            }
+        }, f, FROM_POPUP, handler);
+        mod.log("reconnect: on (" + (carPlay ? "Android Auto and CarPlay" : "Android Auto; wireless CarPlay is off")
+                + (take != null ? ")" : "; this HMG-API can't switch back from home Wi-Fi)"));
+    }
+
+    private void answer() {
+        try {
+            Reconnect.Answer a = logic.answer();
+            Intent i = new Intent(ANSWER);
+            i.setPackage(POPUP_APP);
+            i.addFlags(Intent.FLAG_RECEIVER_FOREGROUND | Intent.FLAG_RECEIVER_REGISTERED_ONLY);
+            if (a != null) {
+                i.putExtra(TEXT, a.text);
+                i.putExtra(BUTTON, a.button);
+            }
+            context.sendBroadcast(i);
+        } catch (Throwable t) {
+            mod.error("reconnect: the popup's answer", t);
+        }
+    }
+
+    @Override
+    public long now() {
+        return SystemClock.uptimeMillis();   // the handler's own clock: it stands still while the car sleeps
+    }
+
+    @Override
+    public void schedule(final Runnable r, long delayMs) {
+        handler.postDelayed(new Runnable() {
+            @Override
+            public void run() {
+                try {
+                    r.run();
+                } catch (Throwable t) {
+                    mod.error("reconnect", t);
+                }
+            }
+        }, delayMs);
+    }
+
+    @Override
+    public Reconnect.Phone phone() {
+        HfDeviceBTCMManager m = btcm;
+        if (m == null) return null;
+        try {
+            BluetoothDevice d = m.IbtcmGetHfpConnectedDevice();
+            if (d == null) return null;
+            String addr = d.getAddress();
+            if (Bridge.isApple(d)) {
+                Reconnect.Phone p = new Reconnect.Phone(addr, Reconnect.CARPLAY);
+                p.known = p.ready = carPlay && Bridge.enabled();
+                if (!p.known) return p;
+                p.linkUp = m.IbtcmIsSppConnectedDevice(addr);
+                p.refused = p.wanted = Bridge.sNoHotspot;   // a first attach under way isn't ours to touch
+                p.starting = p.linkUp && !p.refused && Bridge.justAttached();
+                return p;
+            }
+            Reconnect.Phone p = new Reconnect.Phone(addr, Reconnect.ANDROID_AUTO);
+            int user = user();
+            Object info = projection.usable() ? projection.info(addr, user) : null;
+            if (info == null) return p;
+            p.known = true;
+            p.ready = projection.ready(addr);
+            p.wanted = projection.automatic(info, user);
+            return p;
+        } catch (Throwable t) {
+            mod.error("reconnect: the connected phone", t);
+            return null;
+        }
+    }
+
+    /** the driver profile Phone Projection keeps its phones by: 0 for the guest and for cars without profiles */
+    private int user() {
+        try {
+            int p = (Integer) ModContext.class.getMethod("profile").invoke(mod);   // not in the SDK this mod builds with
+            return p == 1 || p == 2 ? p : 0;
+        } catch (Throwable t) {
+            return 0;
+        }
+    }
+
+    private Object wifi(String getter) {
+        try {
+            Object w = context.getSystemService(Context.WIFI_SERVICE);
+            return WifiManager.class.getMethod(getter).invoke(w);   // hidden, as is the mode the car added
+        } catch (Throwable t) {
+            return null;
+        }
+    }
+
+    private int mode() {
+        Object m = wifi("getWifiApMode");
+        return m instanceof Integer ? (Integer) m : -1;
+    }
+
+    @Override
+    public int hotspot() {
+        Object s = wifi("getWifiApState");
+        int state = s instanceof Integer ? (Integer) s : -1;
+        if (state == AP_ENABLED) return mode() == MODE_PROJECTION ? Reconnect.ON : Reconnect.OTHER;
+        return state == AP_ENABLING || state == AP_DISABLING ? Reconnect.CHANGING : Reconnect.OFF;
+    }
+
+    @Override
+    public boolean homeWifi() {
+        try {
+            if (!HOME_WIFI.isFile() || System.currentTimeMillis() - HOME_WIFI.lastModified() > HOME_FRESH_MS) return false;
+            byte[] b = new byte[4096];
+            int n;
+            try (FileInputStream in = new FileInputStream(HOME_WIFI)) {
+                n = in.read(b);
+            }
+            String s = n > 0 ? new JSONObject(new String(b, 0, n, "UTF-8")).optString("state") : "";
+            return "up".equals(s) || "searching".equals(s);
+        } catch (Throwable t) {
+            return false;   // projectionAp still says no when home Wi-Fi has the radio
+        }
+    }
+
+    @Override
+    public boolean canTake() {
+        return take != null;
+    }
+
+    @Override
+    public String take(boolean anyway) {
+        try {
+            return String.valueOf(take.invoke(null, WHO, anyway));
+        } catch (Throwable t) {
+            return "no: " + (t instanceof InvocationTargetException ? t.getCause() : t);
+        }
+    }
+
+    @Override
+    public boolean startHotspot() {
+        return Wifi.projectionAp(context, WHO);
+    }
+
+    @Override
+    public boolean session() {
+        return carPlayUp || Bridge.sCpClient || Bridge.sCpWireless || Bridge.sUsb || projection.androidAuto();
+    }
+
+    @Override
+    public void connect(Reconnect.Phone p, int way) {
+        if (!mod.enabled()) return;
+        try {
+            switch (way) {
+                case Reconnect.AA_READY:
+                    projection.readyAgain(projection.info(p.addr, user()));
+                    break;
+                case Reconnect.AA_CONNECT:
+                    projection.connect(p.addr);
+                    break;
+                default:   // the bridge looks at the data link itself: down is dialled either way
+                    Bridge.again(p.addr, way == Reconnect.CP_RELINK);
+            }
+            log(p.kind == Reconnect.ANDROID_AUTO ? "asked Phone Projection for " + p.addr + (way == Reconnect.AA_CONNECT ? " (connect)" : " (ready again)")
+                    : "asked the CarPlay bridge for " + p.addr);
+        } catch (Throwable t) {
+            mod.error("reconnect: asking for " + p.addr, t instanceof InvocationTargetException ? t.getCause() : t);
+        }
+    }
+
+    @Override
+    public void tell(String text) {
+        try {
+            Notices.toast(context, text);
+        } catch (Throwable t) {
+            mod.error("reconnect: notice", t);
+        }
+    }
+
+    @Override
+    public void log(String m) {
+        mod.log("reconnect: " + m);
+    }
+}
