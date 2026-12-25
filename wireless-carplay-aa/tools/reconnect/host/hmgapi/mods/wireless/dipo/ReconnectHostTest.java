@@ -327,6 +327,7 @@ public final class ReconnectHostTest {
         homeWifi("searching");
         eq("home Wi-Fi has the radio", TO + "The car is using your home Wi-Fi. Tap Reconnect to switch back and start Android Auto. [Reconnect]", c.popup());
         Wifi.take = "busy";
+        Wifi.takes.clear();
         c.press().press();
         eq("...a double tap never means \"anyway\"", "[wireless-carplay-aa, wireless-carplay-aa]", Wifi.takes.toString());
         c.popup();
@@ -341,6 +342,7 @@ public final class ReconnectHostTest {
         homeWifi("waiting");
         c.on().run(4);
         eq("...it's back: the phone", "[connect AA:01 null]", c.pp.calls.toString());
+        Wifi.take = "held";
         homeWifi("up");
         check("home Wi-Fi's state is old news after a minute", ReconnectHost.HOME_WIFI.setLastModified(System.currentTimeMillis() - 61000));
         c = new Car(PIXEL, true);
