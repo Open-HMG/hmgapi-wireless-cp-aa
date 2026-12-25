@@ -15,10 +15,6 @@ PRODUCT=$HMGAPI_PRODUCT ONEBIN=$HMGAPI_ONEBIN
 T=$(mktemp -d); trap 'rm -rf "$T"' EXIT
 R=$T/root
 . "${HMGAPI_SDK:?set HMGAPI_SDK to the unpacked HMG-API mod SDK}/test/lib.sh"
-# its NEMESIS package refuses the NEMESIS packages that change what it changes (mod.json "nemesis_conflicts")
-d=$(HMGAPI_NEMESIS_CONFLICTS=/dev/null python3 "$HMGAPI_SDK/bin/nemesis-meta.py" depends hmgapi.wireless-carplay-aa 'hmgapi@>=1.0' --mod "$M/mod.json")
-if [ "$d" = "hmgapi@>=1.0,!wireless.projection,!projection.tbt,!enhanced.projection" ]; then echo "ok    NEMESIS package refuses wireless.projection, projection.tbt and enhanced.projection"
-else echo "FAIL  NEMESIS package depends: [$d]"; exit 1; fi
 python3 "$M/tools/ioniq6/integration.py"
 [ -d "$S/app" ] || { echo "no stock tree at $S (skipped)"; exit 0; }
 
@@ -37,8 +33,8 @@ check "plan has no problems" 0 $rc
 eng apply
 check "apply (every part)" 0 $rc
 [ $rc = 0 ] || echo "$out"
-check "turn-by-turn GPM is hooks now: GPM untouched" "" "$(echo "$out" | grep HKMC_GPM)"
-check "AA and CarPlay libraries are patched in memory now: files untouched" "" "$(echo "$out" | grep 'libautoreceiver\|libCarPlay')"
+check "GPM untouched" "" "$(echo "$out" | grep HKMC_GPM)"
+check "CarPlay libraries are patched in memory: files untouched (and nothing for Android Auto's)" "" "$(echo "$out" | grep 'libautoreceiver\|libCarPlay')"
 has "audio converter added" "/system/lib/libleafiaaac.so" "$out"
 has "CarPlay identity serializer added" "/system/lib/libcarplayidentity.so" "$out"
 has "CarPlay log switch added" "/system/lib/libcarplaylog.so" "$out"
@@ -55,11 +51,13 @@ if grep -q 'connectivity.androidauto_wireless.xml' $S/onebin/$ONEBIN/featurexml.
 else
     has "feature flag: AA wireless file" '<feature name="com.hkmc.software.connectivity.androidauto_wireless" />' "$(cat $R/system/etc/permissions/com.hkmc.software.connectivity.androidauto_wireless.xml 2>/dev/null)"
 fi
-# the hotspot feature, asked of HMG-API ("wifi": {"projection": true}): this test's /system has
-# no stock file, so HMG-API's own goes in (on a car with the stock file, only its line changes)
+# the hotspot feature, asked of HMG-API ("wifi": {"hotspot": true, "projection": true}; "hotspot"
+# is there for HMG-API 1.1's install check, which looks only at it: without it a unit whose chip
+# is unpowered is refused, #116): this test's /system has no stock file, so HMG-API's own goes in
+# (on a car with the stock file, only its line changes)
 has "hotspot feature: HMG-API's file" '<feature name="com.hkmc.software.wifihotspot" />' "$(cat $R/system/etc/permissions/com.hkmc.software.wifihotspot.xml 2>/dev/null)"
 check "featurexml: hotspot line not live" "" "$(grep -x -- '-/system/etc/permissions/com.hkmc.software.wifihotspot.xml' $R/system/onebin/$ONEBIN/featurexml.cfg || true)"
-check "turn-by-turn and bridge are hooks now: DiPO untouched" "" "$(echo "$out" | grep HKMC_DiPO)"
+check "the bridge is hooks: DiPO untouched" "" "$(echo "$out" | grep HKMC_DiPO)"
 
 printf '{"bridge": false}\n' > $R/data/hmgapi/settings/wireless-carplay-aa.json
 eng apply

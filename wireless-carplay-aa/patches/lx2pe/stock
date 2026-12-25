@@ -1,0 +1,10 @@
+# USA 260903 (system image HMC.USA.1000.V016.010.260903.162128), from the stock files.
+HKMC_BtSettings.odex 04adbc53da61ea3f2d24f7ba55b85050
+HKMC_DiPO.odex fd5cb1fc065bac2743424f364dc830ac
+HKMC_GPM.odex d85a9abde998f310ba287b7c8a91293f
+Iap2ServerApp.odex 0da50cf18b3a555997507c0312adc061
+# USA 260507 (system image HMC.USA.1000.V015.012.260507.095307), from the stock files.
+HKMC_BtSettings.odex dde127a53a8e21dd188034390c2f1df4
+HKMC_DiPO.odex b297f24221698799d9816bf445d3340a
+HKMC_GPM.odex f8ebfc8de151d7bdfd40449dc356c732
+Iap2ServerApp.odex 4a3900199eb0ce5f11eff03b9afc46b2

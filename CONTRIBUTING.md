@@ -18,7 +18,7 @@ Reports, hook maps) go to [HMG-API](https://github.com/Open-HMG/HMG-API/issues/n
   has; CI checks them against the `"hmgapi"` floor.
 - Mod scripts: only commands the head unit has (`$HMGAPI_SDK/bin/check-scripts.sh wireless-carplay-aa`).
 - Leave `version` in `mod.json` as it is: it's set at release.
-- Who reviews what (`.github/CODEOWNERS`): VysseCodes reviews CI, releases and signing
+- Who reviews what (`.github/CODEOWNERS`): the core team (`@Open-HMG/core`) reviews CI, releases and signing
   (`.github/`) and native code (`wireless-carplay-aa/native/`); everything else needs one
   of the Open-HMG maintainers.
 
