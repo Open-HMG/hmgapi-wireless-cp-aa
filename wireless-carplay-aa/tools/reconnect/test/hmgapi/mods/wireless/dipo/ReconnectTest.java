@@ -418,10 +418,10 @@ public final class ReconnectTest {
         eq("...one word about it", "[" + SWITCHING + "]", f.told.toString());
 
         Fake g = home(android(), true).press();
-        g.run(39);
-        eq("it doesn't let go: still waiting at 39 s", 1, g.told.size());
+        g.run(74);
+        eq("it doesn't let go: still waiting at 74 s", 1, g.told.size());
         g.run(3);
-        eq("...said at 40 s", "[" + SWITCHING + ", " + HOME_AA + "] []", g.told + " " + g.connects);
+        eq("...said at 75 s", "[" + SWITCHING + ", " + HOME_AA + "] []", g.told + " " + g.connects);
 
         g = home(android(), true);
         g.takeAnswer = "busy";
@@ -464,10 +464,41 @@ public final class ReconnectTest {
         n.letGoOnTake = true;
         n.press().run(20);
         eq("...the same when HMG-API says so with a no", "1 [5:connect]", n.starts + " " + n.connects);
-        Fake k = with(android());
+        // home Wi-Fi doesn't have the radio, but would take it with the car just off: asked on every press
+        Fake k = on(android());
         k.canTake = true;
+        k.takeAnswer = "held";
         k.press();
-        eq("no home Wi-Fi: HMG-API isn't asked for the radio", "[]", k.takes.toString());
+        eq("the hotspot is on: held for the phone, which is asked at once", "[take] [0:connect] [" + CONNECTING_AA + "] 0",
+                k.takes + " " + k.connects + " " + k.told + " " + k.starts);
+        k = with(android());
+        k.canTake = true;
+        k.takeAnswer = "no: home Wi-Fi is off";
+        k.press().run(20);
+        eq("home Wi-Fi is off: the press goes on as without it", "[take] 1 [5:connect] [" + CONNECTING_AA + "]",
+                k.takes + " " + k.starts + " " + k.connects + " " + k.told);
+        k = on(android());
+        k.press();
+        eq("an HMG-API that can't hold it: not asked, the phone all the same", "[] [0:connect]", k.takes + " " + k.connects);
+        // pressed just as home Wi-Fi takes it: the hotspot is still on, goes off, and comes back
+        final Fake m = on(android());
+        m.home = m.canTake = true;
+        m.press();
+        m.at(6000, new Runnable() {
+            public void run() {
+                m.down();
+            }
+        });
+        m.at(30000, new Runnable() {
+            public void run() {
+                m.home = false;
+                m.up();
+            }
+        });
+        m.run(29);
+        eq("home Wi-Fi is just taking it: the phone isn't asked over a hotspot about to go off", "[] [" + SWITCHING + "]", m.connects + " " + m.told);
+        m.run(10);
+        eq("...but once it's back", "[32:connect] [" + SWITCHING + "]", m.connects + " " + m.told);
     }
 
     static void carPlay() {

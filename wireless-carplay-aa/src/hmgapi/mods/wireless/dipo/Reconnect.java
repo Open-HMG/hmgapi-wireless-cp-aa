@@ -15,8 +15,9 @@ package hmgapi.mods.wireless.dipo;
  * By hand: the car's "connect a phone" popup (the home screen's Phone Projection tile with
  * nothing connected) says what is going on and has a Reconnect button (popup.ReconnectPopup).
  * A press starts the hotspot first when it's off. When home Wi-Fi has the radio, a press takes
- * it back (HMG-API's Wifi.takeForProjection, where HMG-API has it); a try made by itself never
- * does, home Wi-Fi is the owner's choice too.
+ * it back (HMG-API's Wifi.takeForProjection, where HMG-API has it). Every press asks for that:
+ * with the car just switched off, home Wi-Fi would otherwise take it while the phone connects. A
+ * try made by itself never does, home Wi-Fi is the owner's choice too.
  *
  * Nothing about phones is remembered: only the phone connected right now is looked at, and a
  * phone's first connection is never held back. (Remembering a chosen phone once locked iPhones
@@ -114,7 +115,7 @@ final class Reconnect {
     /** after the hotspot turns on: the phone's own first connection comes before ours */
     static final long SETTLE_MS = 5000;
     /** a press with the hotspot off: looked at every POLL_MS, this long at most (home Wi-Fi lets go slower) */
-    static final long POLL_MS = 1000, HOTSPOT_MS = 20000, TAKE_MS = 40000;
+    static final long POLL_MS = 1000, HOTSPOT_MS = 20000, TAKE_MS = 75000;
     /** the hotspot must have been on this long; asked for again this often while it's off */
     static final long STEADY_MS = 2000, ASK_MS = 5000;
     /** a try: looked at every LOOK_MS; given up after TRY_MS (the car's own Android Auto connect timer is 65 s) */
@@ -258,40 +259,39 @@ final class Reconnect {
         }
         kind = p.kind;
         host.log("Reconnect tapped for " + words("%s", kind));
-        if (host.homeWifi()) {
-            takeRadio();
+        boolean home = host.homeWifi();
+        if (home && !host.canTake()) {
+            host.tell(words(HOME, kind));
             return;
         }
-        host.tell(words(CONNECTING, kind));
-        if (host.hotspot() == ON) begin(p, true);
+        host.tell(home ? SWITCHING : words(CONNECTING, kind));
+        if (host.canTake() && !takeRadio()) return;
+        if (host.hotspot() == ON && !host.homeWifi()) begin(p, true);
         else startAndWait();
     }
 
-    /** home Wi-Fi has the radio and the owner wants the phone: only ever from a press */
-    private void takeRadio() {
+    /**
+     * The owner wants the phone: home Wi-Fi lets go of the radio, or, with the car just switched off,
+     * doesn't take it while the phone is still connecting. So on every press, and only ever from one.
+     * True: go on now ("held", or "no: ...": then the hotspot itself says whether it can be on).
+     */
+    private boolean takeRadio() {
         // only once the popup has said so: the second click of a double tap waits behind take() and comes right after it
         boolean anyway = busySaid && host.now() - busyAt <= BUSY_MS;
         busyAt = 0;
         busySaid = false;
-        if (!host.canTake()) {
-            host.tell(words(HOME, kind));
-            return;
-        }
-        host.tell(SWITCHING);
         String r = host.take(anyway);
         host.log("the radio from home Wi-Fi" + (anyway ? " (anyway)" : "") + ": " + r);
         if ("switching".equals(r)) {
             waitForHotspot(TAKE_MS, false);
-        } else if ("busy".equals(r)) {
+            return false;
+        }
+        if ("busy".equals(r)) {
             busyAt = host.now();
             host.tell(BUSY);
-        } else if ("held".equals(r)) {
-            startAndWait();
-        } else if (host.startHotspot()) {   // "no: ...": home Wi-Fi may have let go by itself since
-            waitForHotspot(HOTSPOT_MS, true);
-        } else {
-            host.tell(words(HOME, kind));
+            return false;
         }
+        return true;
     }
 
     private void startAndWait() {
@@ -323,7 +323,7 @@ final class Reconnect {
             return;
         }
         int h = host.hotspot();
-        if (h == ON) {
+        if (h == ON && !host.homeWifi()) {   // home Wi-Fi was just taking it: still on, but about to go off
             if (onAt < 0) onAt = now;
             if (now - onAt >= STEADY_MS) {
                 Phone p = host.phone();
