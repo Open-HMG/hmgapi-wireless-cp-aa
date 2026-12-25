@@ -75,10 +75,14 @@ final class Bridge {
     static volatile HfDeviceBTCMManager sBtcm;
     static volatile Object sCp;
     static volatile boolean sCpClient, sCpConnected, sCpWireless, sSession, sUsb;
-    /** the last attach went out while the projection hotspot was off: the iPhone had nothing to join (Reconnect) */
+    /** the last attach went out while the projection hotspot was off, or lost it: the iPhone had nothing to join (Reconnect) */
     static volatile boolean sNoHotspot;
+    /** the projection hotspot is really on, as ReconnectHost hears it (true when it isn't there to say) */
+    static volatile boolean sHotspot = true;
     /** when the last attach went out (0: none); CarPlay's session starts within ATTACH_MS of one that works */
     static volatile long sAttachAt;
+    /** ... or of the hotspot coming on, when that was within ATTACH_MS of the attach */
+    private static volatile long sJoinFrom;
     static final long ATTACH_MS = 12000;
     /** a data link asked to close that is still up after this: detach and attach over it instead */
     static final long LINK_DOWN_MS = 5000;
@@ -220,7 +224,9 @@ final class Bridge {
                         return;
                     }
                     // the projection AP for the iPhone to join: HMG-API's (the car may have turned it off since boot)
-                    sNoHotspot = !Wifi.projectionAp(c, "wireless-carplay-aa");
+                    // true as soon as it has asked, so whether the hotspot is on yet is sHotspot's to say
+                    boolean asked = Wifi.projectionAp(c, "wireless-carplay-aa");
+                    sNoHotspot = !asked || !sHotspot;
                     Intent i = new Intent(ACTION_ATTACH);
                     i.setPackage(IAP2_PKG);
                     i.addFlags(Intent.FLAG_RECEIVER_FOREGROUND);
@@ -228,7 +234,7 @@ final class Bridge {
                     i.putExtra("serial", addr);
                     c.sendBroadcast(i);
                     sAttachAt = now();
-                    log("BT_ATTACHED sent for " + addr + (sNoHotspot ? " (the hotspot is off)" : ""));
+                    log("BT_ATTACHED sent for " + addr + (sNoHotspot ? " (the hotspot isn't on yet)" : ""));
                 } catch (Throwable t) {
                     sSession = false;
                     error("onSppUp", t);
@@ -593,13 +599,20 @@ final class Bridge {
         }
     }
 
-    /** the hotspot went off under an attach: it's as lost as one made with the hotspot off */
-    static void hotspotOff() {
-        if (sSession && !sUsb) sNoHotspot = true;
+    /**
+     * The projection hotspot turned on or off (ReconnectHost). Off under an attach: it's as lost as
+     * one made with the hotspot off. On soon after one: the iPhone can join from now on.
+     */
+    static void hotspot(boolean on) {
+        if (on == sHotspot) return;
+        sHotspot = on;
+        if (!on && sSession && !sUsb) sNoHotspot = true;
+        if (on && sSession && sAttachAt != 0 && now() - sAttachAt < ATTACH_MS) sJoinFrom = now();
     }
 
-    static boolean justAttached() {
-        return sSession && sAttachAt != 0 && now() - sAttachAt < ATTACH_MS;
+    /** the last attach may still bring CarPlay up */
+    static boolean starting() {
+        return sHotspot && sSession && sAttachAt != 0 && now() - Math.max(sAttachAt, sJoinFrom) < ATTACH_MS;
     }
 
     /**
@@ -661,12 +674,25 @@ final class Bridge {
         scheduleSppConnect(addr);
     }
 
-    private static void attachAgain(String addr) {
+    /** detach, then attach as after a session; a data link that has closed by then (it was asked to) is opened again */
+    private static void attachAgain(final String addr) {
         log("reconnect: detach and attach again for " + addr);
         sAddr = addr;
         sSession = false;
         sendDetach();
-        onUsbGone();   // attaches after SPP_CONNECT_DELAY_MS
+        handler().postDelayed(new Runnable() {
+            @Override
+            public void run() {
+                try {
+                    HfDeviceBTCMManager m = sBtcm;
+                    if (m == null || sUsb || sSession || sCpClient || sCpWireless || sAddr != null && !addr.equals(sAddr)) return;
+                    if (m.IbtcmIsSppConnectedDevice(addr)) onSppUp(addr);
+                    else linkDown(addr);
+                } catch (Throwable t) {
+                    error("attachAgain", t);
+                }
+            }
+        }, SPP_CONNECT_DELAY_MS);
     }
 
     static void sendDetach() {

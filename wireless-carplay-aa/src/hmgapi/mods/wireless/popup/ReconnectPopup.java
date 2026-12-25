@@ -54,6 +54,14 @@ public final class ReconnectPopup {
     private final Runnable again = new Runnable() {
         @Override
         public void run() {
+            if (!mod.enabled()) {   // turned off meanwhile: DiPO doesn't answer any more
+                try {
+                    show(null, false);
+                } catch (Throwable t) {
+                    once("the car's own words back", t);
+                }
+                return;
+            }
             ask();
             main.postDelayed(this, AGAIN_MS);
         }
@@ -162,8 +170,12 @@ public final class ReconnectPopup {
         if (button == has) return;
         if (button) {
             d.setButton(DialogInterface.BUTTON_POSITIVE, LABEL, new DialogInterface.OnClickListener() {
+                private boolean sent;
+
                 @Override
                 public void onClick(DialogInterface dialog, int which) {
+                    if (sent) return;   // a double tap's second click
+                    sent = true;
                     send(PRESS);   // the dialog then closes as for its own buttons
                 }
             });

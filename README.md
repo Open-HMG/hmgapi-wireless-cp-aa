@@ -99,7 +99,7 @@ Open the mod in HMG-API to change its settings. Tap **Save settings** before
   the car's popup says what is wrong and has a **Reconnect** button. Switching back from home
   Wi-Fi needs an HMG-API version that can do it; without it the popup says to wait until the
   car leaves home Wi-Fi. The mod also tries once by itself each time the car's hotspot starts
-  late.
+  late; after three such tries in an hour that bring nothing, it leaves it to the button.
 
 ## Troubleshooting
 

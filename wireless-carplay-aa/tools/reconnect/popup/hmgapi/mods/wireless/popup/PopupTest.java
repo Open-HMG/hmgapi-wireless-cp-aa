@@ -59,7 +59,8 @@ public final class PopupTest {
         eq("the same again: not drawn again", 1, d.set);
         app.sent.clear();
         d.press.onClick(d, -1);
-        eq("the button asks DiPO", "[com.daudio.app.dipo hmgapi.mods.wireless.RECONNECT]", app.sent.toString());
+        d.press.onClick(d, -1);
+        eq("the button asks DiPO, once for a double tap", "[com.daudio.app.dipo hmgapi.mods.wireless.RECONNECT]", app.sent.toString());
         answer("Trying", false);
         eq("text without a button", "Trying", look(d));
         answer("Tap it", true);
@@ -78,6 +79,16 @@ public final class PopupTest {
         p.show(gone);
         answer("Tap it", true);
         eq("a closed dialog: left alone", STOCK, look(gone));
+        AlertDialog off = new AlertDialog(STOCK, false);
+        p.show(off);
+        answer("Tap it", true);
+        mod.on = false;
+        app.sent.clear();
+        Handler.run(4000);
+        eq("the mod is turned off under an open popup: the car's words back, no more asking", STOCK + " []", look(off) + " " + app.sent);
+        mod.on = true;
+        app.callbacks.onActivityPaused(p);
+        app.callbacks.onActivityResumed(p);
         app.callbacks.onActivityPaused(p);
         app.sent.clear();
         Handler.run(20000);

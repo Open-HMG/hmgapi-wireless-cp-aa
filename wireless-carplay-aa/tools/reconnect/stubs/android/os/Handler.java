@@ -22,6 +22,10 @@ public final class Handler {
         for (int k = queue.size(); k-- > 0; ) if (queue.get(k)[1] == r) queue.remove(k);
     }
 
+    public static void clear() {
+        queue.clear();
+    }
+
     public static void run(long ms) {
         long end = now + ms;
         while (true) {

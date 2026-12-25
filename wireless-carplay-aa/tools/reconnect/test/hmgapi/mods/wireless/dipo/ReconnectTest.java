@@ -171,6 +171,7 @@ public final class ReconnectTest {
 
     public static void main(String[] a) {
         byItself();
+        flapping();
         press();
         homeWifi();
         carPlay();
@@ -233,6 +234,25 @@ public final class ReconnectTest {
         eq("no phone: nothing", "[] []", quiet(null));
         eq("an iPhone whose attach had its hotspot: left alone", "[] []", quiet(iphone(false)));
 
+        final Fake late = with(android());
+        late.phone.ready = false;
+        late.up();
+        late.at(2000, new Runnable() {
+            public void run() {
+                late.phone.ready = true;
+            }
+        });
+        late.run(100);
+        eq("a phone that asks once the hotspot is on: a normal first connection, left alone", "[] []", late.connects + " " + late.told);
+        check("...the button is there meanwhile", late.popup().endsWith("[Reconnect]"));
+        f = with(android());
+        f.up();
+        f.run(3);
+        f.phone = new Reconnect.Phone("AA:02", Reconnect.ANDROID_AUTO);
+        f.phone.known = f.phone.ready = f.phone.wanted = true;
+        f.run(100);
+        eq("another Android phone came meanwhile: it asked with the hotspot on, left alone", "[] []", f.connects + " " + f.told);
+
         f = with(android());
         f.up();
         f.run(2);
@@ -266,6 +286,46 @@ public final class ReconnectTest {
         f.up();
         f.run(100);
         eq("a try by itself never takes the radio from home Wi-Fi", "[] 0", f.takes + " " + f.starts);
+    }
+
+    /** a hotspot that goes off and on for ever, as when each failed CarPlay start power-cycles its USB adapter */
+    static void flapping() {
+        for (Reconnect.Phone p : new Reconnect.Phone[] { android(), iphone(true) }) {
+            String name = p.kind == Reconnect.CARPLAY ? "CarPlay" : "Android Auto";
+            Fake f = with(p);
+            for (int k = 0; k < 30; k++) flap(f);
+            eq(name + ", the hotspot goes off in every try: 3 tries in 10 minutes", 3, f.connects.size());
+            eq("...then the notice, once", "[" + name + " didn't start. To try again, tap Phone Projection on the home screen.]", f.told.toString());
+            f.up();
+            f.run(1);
+            f.press();
+            eq("...a press still works", 4, f.connects.size());
+            f.down();
+            f.run(3600);
+            flap(f);
+            eq("...an hour later it tries by itself again", 5, f.connects.size());
+        }
+        Fake f = with(android());
+        flap(f);
+        flap(f);
+        f.up();
+        f.run(8);
+        f.session = true;
+        f.run(20);
+        f.session = false;
+        f.down();
+        for (int k = 0; k < 5; k++) flap(f);
+        eq("a session starts the count again", 6, f.connects.size());
+        f.phone = iphone(true);
+        flap(f);
+        eq("...and another phone has its own (#91)", "attach", last(f));
+    }
+
+    static void flap(Fake f) {
+        f.up();
+        f.run(15);
+        f.down();
+        f.run(5);
     }
 
     static String quiet(Reconnect.Phone p) {
@@ -369,11 +429,20 @@ public final class ReconnectTest {
         eq("an update is downloading: asked first", "[take] [" + SWITCHING + ", " + BUSY + "]", g.takes + " " + g.told);
         g.run(30);
         eq("...nothing switched", "[] 0", g.connects + " " + g.starts);
+        check("...the popup says so", g.popup().startsWith("An update is downloading"));
         g.press();
         eq("...a second press within a minute switches anyway", "[take, anyway]", g.takes.toString());
         g = home(android(), true);
         g.takeAnswer = "busy";
-        g.press().run(61);
+        g.press().press();
+        eq("a double tap: the second click came before anyone could read that", "[take, take]", g.takes.toString());
+        g.popup();
+        g.press();
+        eq("...a press after the popup said it does switch", "[take, take, anyway]", g.takes.toString());
+        g = home(android(), true);
+        g.takeAnswer = "busy";
+        g.press().popup();
+        g.run(61);
         g.press();
         eq("...after a minute it asks again", "[take, take]", g.takes.toString());
 
@@ -441,6 +510,36 @@ public final class ReconnectTest {
         p.known = p.ready = false;
         eq("wireless CarPlay is off in the settings: nothing", "[]", on(p).press().connects.toString());
 
+        p = iphone(true);
+        p.starting = true;
+        final Fake j = with(p);
+        j.up();
+        j.at(12000, new Runnable() {
+            public void run() {
+                j.phone.starting = false;
+            }
+        });
+        j.run(11);
+        eq("an iPhone that may be joining the late hotspot: not cut off at 5 s", "[]", j.connects.toString());
+        eq("...the popup says it's connecting", "CarPlay is connecting. This can take a minute.", j.popup());
+        j.run(20);
+        eq("...asked again once that's over", "[12:attach]", j.connects.toString());
+        final Fake q = with(iphone(true));
+        q.phone.starting = true;
+        q.up();
+        q.run(8);
+        q.session = true;
+        q.run(100);
+        eq("...not when CarPlay came up", "[] []", q.connects + " " + q.told);
+
+        final Fake l = on(iphone(false)).press();
+        l.phone.linkUp = false;
+        l.run(24);
+        eq("the new link never opened: opened again 20 s later", "[0:relink, 20:dial]", l.connects.toString());
+        l.phone.linkUp = true;
+        l.run(50);
+        eq("...no second new link once it's up", "[0:relink, 20:dial]", l.connects.toString());
+
         f = home(iphone(true), true).press();
         f.home = false;
         f.run(10);
@@ -465,7 +564,7 @@ public final class ReconnectTest {
         f = on(android()).press();
         f.run(100);
         f.phone = iphone(false);
-        eq("...the popup talks about the phone that is here", "Your phone is connected by Bluetooth, but CarPlay isn't running. Tap Reconnect to start it. [Reconnect]", f.popup());
+        eq("...the popup talks about the phone that is here", "Your phone is connected by Bluetooth, but CarPlay isn't running. Tap Reconnect if it doesn't start by itself. [Reconnect]", f.popup());
         f.press();
         eq("...and so does the button", "relink", last(f));
         f = on(android()).press();
@@ -491,7 +590,7 @@ public final class ReconnectTest {
         p.known = false;
         eq("popup: a phone never set up, the car's own", null, on(p).popup());
         Fake f = on(android());
-        eq("popup: connected but not running", "Your phone is connected by Bluetooth, but Android Auto isn't running. Tap Reconnect to start it. [Reconnect]", f.popup());
+        eq("popup: connected but not running", "Your phone is connected by Bluetooth, but Android Auto isn't running. Tap Reconnect if it doesn't start by itself. [Reconnect]", f.popup());
         eq("...the same with the hotspot off", f.popup(), with(android()).popup());
         f.press();
         eq("popup: trying", trying, f.popup());
@@ -522,7 +621,7 @@ public final class ReconnectTest {
         eq("popup: an update is downloading", "An update is downloading over your home Wi-Fi. Tap Reconnect again to switch anyway and start Android Auto. [Reconnect]", f.popup());
         f.run(61);
         check("...for a minute", f.popup().startsWith("The car is using your home Wi-Fi."));
-        f.press();
+        f.press().popup();
         f.press();
         eq("popup: switching", trying, f.popup());
     }

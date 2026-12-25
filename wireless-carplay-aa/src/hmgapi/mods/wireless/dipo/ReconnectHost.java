@@ -46,8 +46,8 @@ final class ReconnectHost implements Reconnect.Host {
     private static final String WHO = "wireless-carplay-aa";
     private static final String AP_CHANGED = "android.net.wifi.WIFI_AP_STATE_CHANGED", AP_STATE = "wifi_state";
     private static final int AP_DISABLING = 10, AP_ENABLING = 12, AP_ENABLED = 13, MODE_PROJECTION = 2;
-    /** home Wi-Fi's state, from HMG-API's keeper: rewritten at least every 20 s, old news after 60 s */
-    private static final File HOME_WIFI = new File("/data/hmgapi/public/wifi.json");
+    /** home Wi-Fi's state, from HMG-API's keeper: rewritten at least every 20 s, old news after 60 s (not final: the host test has its own) */
+    static File HOME_WIFI = new File("/data/hmgapi/public/wifi.json");
     private static final long HOME_FRESH_MS = 60000;
 
     private final ModContext mod;
@@ -60,8 +60,6 @@ final class ReconnectHost implements Reconnect.Host {
     private volatile HfDeviceBTCMManager btcm;
     /** any CarPlay session DiPO has, a wired one included (the bridge may be off and not know) */
     private volatile boolean carPlayUp;
-    /** the projection hotspot, as its last broadcast said */
-    private boolean hotspotUp;
 
     /** Dipo.start, with the setting on */
     static void start(ModContext mod, LoadedApp app, boolean bridge) {
@@ -113,17 +111,16 @@ final class ReconnectHost implements Reconnect.Host {
                 carPlayUp = false;
             }
         });
+        Bridge.hotspot(hotspot() == Reconnect.ON);   // no broadcast is kept from before the hotspot's first start
         context.registerReceiver(new BroadcastReceiver() {
             @Override
             public void onReceive(Context c, Intent i) {
                 boolean up = i.getIntExtra(AP_STATE, -1) == AP_ENABLED && mode() == MODE_PROJECTION;
-                boolean wentOff = hotspotUp && !up;   // not each step of one that is just starting
-                hotspotUp = up;
+                Bridge.hotspot(up);
                 if (isInitialStickyBroadcast()) {
                     logic.hotspotWas(up);
                     return;
                 }
-                if (wentOff && carPlay) Bridge.hotspotOff();
                 if (mod.enabled()) logic.hotspot(up);
                 else logic.hotspotWas(up);
             }
@@ -204,8 +201,8 @@ final class ReconnectHost implements Reconnect.Host {
                 p.known = p.ready = carPlay && Bridge.enabled();
                 if (!p.known) return p;
                 p.linkUp = m.IbtcmIsSppConnectedDevice(addr);
-                p.refused = p.wanted = Bridge.sNoHotspot;   // a first attach under way isn't ours to touch
-                p.starting = p.linkUp && !p.refused && Bridge.justAttached();
+                p.refused = p.wanted = Bridge.sNoHotspot;
+                p.starting = p.linkUp && Bridge.starting();   // a first attach under way isn't ours to touch
                 return p;
             }
             Reconnect.Phone p = new Reconnect.Phone(addr, Reconnect.ANDROID_AUTO);

@@ -8,6 +8,6 @@ public final class BluetoothDevice {
     }
 
     public String getAddress() { return address; }
-    public String getName() { return "iPhone"; }
-    public int getVendor() { return 76; }
+    public String getName() { return address.startsWith("CP") ? "iPhone" : "Pixel"; }
+    public int getVendor() { return address.startsWith("CP") ? 76 : 224; }
 }

@@ -6,7 +6,11 @@ package hmgapi.mods.wireless.dipo;
  * By itself: a phone asks for its projection once, when its Bluetooth data link comes up. With
  * the car's hotspot off at that moment (it starts late, or home Wi-Fi has the radio) that one
  * try is lost, and nothing asks again when the hotspot comes on. So each time the hotspot turns
- * on, the phone connected for calls gets one more try, SETTLE_MS later, if it still wants one.
+ * on, the phone connected for calls gets one more try, SETTLE_MS later, if its own was lost: an
+ * Android phone had asked before the hotspot was on, an iPhone's attach had gone out before. An
+ * iPhone whose attach may still work (Phone.starting) is waited for first. AUTO_TRIES tries that
+ * bring nothing, and that's it for QUIET_MS: on a car whose hotspot runs on a USB Wi-Fi adapter, a
+ * failed CarPlay start power-cycles that port, so a try can itself turn the hotspot off and on.
  *
  * By hand: the car's "connect a phone" popup (the home screen's Phone Projection tile with
  * nothing connected) says what is going on and has a Reconnect button (popup.ReconnectPopup).
@@ -48,11 +52,11 @@ final class Reconnect {
         boolean known;
         /** a connect can work: Android's data link is up and it asked for projection; the iPhone bridge is on */
         boolean ready;
-        /** a try without a press is right: it lost its own, and the owner's settings connect it by themselves */
+        /** a try without a press is right: the owner's settings connect it by themselves (Android), its attach was lost (iPhone) */
         boolean wanted;
-        /** it was asked a moment ago and may well be connecting: leave it alone */
+        /** iPhone: its attach may still bring CarPlay up: leave it alone */
         boolean starting;
-        /** iPhone: its data link is up; its last attach went out with the hotspot off */
+        /** iPhone: its data link is up; its last attach went out before the hotspot was on, or lost it */
         boolean linkUp, refused;
 
         Phone(String addr, int kind) {
@@ -121,9 +125,11 @@ final class Reconnect {
     static final long BUSY_MS = 60000;
     /** the notice of a failed try nobody pressed for: at most this often */
     static final long QUIET_MS = 3600000;
+    /** tries nobody pressed for, for one phone in QUIET_MS; a session starts the count again */
+    static final int AUTO_TRIES = 3;
 
     // every word the owner sees, %s = "Android Auto" or "CarPlay"
-    static final String POPUP = "Your phone is connected by Bluetooth, but %s isn't running. Tap Reconnect to start it.",
+    static final String POPUP = "Your phone is connected by Bluetooth, but %s isn't running. Tap Reconnect if it doesn't start by itself.",
             POPUP_HOME = "The car is using your home Wi-Fi. Tap Reconnect to switch back and start %s.",
             POPUP_TRYING = "%s is connecting. This can take a minute.",
             NO_LINK = "%s can't reach your phone. Turn Bluetooth off and on again on the phone.",
@@ -150,6 +156,14 @@ final class Reconnect {
     private long until, onAt, hotspotAsked, askedAt;
     /** the last "busy" and the last quiet failure (0: none) */
     private long busyAt, failedAt;
+    /** the popup has said "busy", so the next press means it */
+    private boolean busySaid;
+    /** the Android phone that had asked before the hotspot came on: that request is lost */
+    private String early;
+    /** AUTO_TRIES' count, for which phone, and since when */
+    private int tries;
+    private String triesFor;
+    private long triesAt;
 
     Reconnect(Host host) {
         this.host = host;
@@ -168,15 +182,12 @@ final class Reconnect {
     synchronized void hotspot(boolean up) {
         if (up == on) return;
         on = up;
+        if (host.session()) tries = 0;
         if (up) {
             if (state != IDLE) return;   // a press is waiting for it
-            state = SETTLE;
-            after(SETTLE_MS, new Runnable() {
-                @Override
-                public void run() {
-                    settled();
-                }
-            });
+            Phone p = host.phone();
+            early = p != null && p.kind == ANDROID_AUTO && p.ready ? p.addr : null;
+            settle(SETTLE_MS);
         } else if (state == SETTLE || state == TRYING) {
             host.log("the hotspot went off: this try ends");
             boolean tell = state == TRYING && pressed;
@@ -185,13 +196,47 @@ final class Reconnect {
         }
     }
 
+    private void settle(long ms) {
+        state = SETTLE;
+        after(ms, new Runnable() {
+            @Override
+            public void run() {
+                settled();
+            }
+        });
+    }
+
     private void settled() {
         idle();
-        if (host.session() || host.hotspot() != ON) return;
+        if (host.session()) {
+            tries = 0;
+            return;
+        }
+        if (host.hotspot() != ON) return;
         Phone p = host.phone();
-        if (p == null || !p.known || !p.ready || !p.wanted) return;
-        host.log("the hotspot is on and " + words("%s", p.kind) + " lost its try: once more");
+        if (p == null || !lost(p)) return;
+        if (p.starting) {
+            settle(POLL_MS);
+            return;
+        }
+        long now = host.now();
+        if (!p.addr.equals(triesFor) || now - triesAt >= QUIET_MS) tries = 0;
+        if (tries >= AUTO_TRIES) {
+            host.log("the hotspot is on again, but " + tries + " tries for " + words("%s", p.kind) + " brought nothing: left to the button");
+            failedQuietly(p.kind);
+            return;
+        }
+        if (tries++ == 0) {
+            triesFor = p.addr;
+            triesAt = now;
+        }
+        host.log("the hotspot is on and " + words("%s", p.kind) + " lost its try: once more (" + tries + " of " + AUTO_TRIES + ")");
         begin(p, false);
+    }
+
+    /** this phone's own try came before the hotspot; one that asks with the hotspot on needs nothing from us */
+    private boolean lost(Phone p) {
+        return p.known && p.ready && p.wanted && (p.kind == CARPLAY || p.addr.equals(early));
     }
 
     /** Reconnect was tapped */
@@ -224,8 +269,10 @@ final class Reconnect {
 
     /** home Wi-Fi has the radio and the owner wants the phone: only ever from a press */
     private void takeRadio() {
-        boolean anyway = busyAt != 0 && host.now() - busyAt <= BUSY_MS;
+        // only once the popup has said so: the second click of a double tap waits behind take() and comes right after it
+        boolean anyway = busySaid && host.now() - busyAt <= BUSY_MS;
         busyAt = 0;
+        busySaid = false;
         if (!host.canTake()) {
             host.tell(words(HOME, kind));
             return;
@@ -333,7 +380,7 @@ final class Reconnect {
     }
 
     private void connect(Phone p, int way) {
-        if (way == CP_RELINK) relinked = true;
+        if (way == CP_RELINK || way == CP_DIAL) relinked = true;
         host.connect(p, way);
     }
 
@@ -355,6 +402,7 @@ final class Reconnect {
     private void look() {
         if (host.session()) {
             host.log(words("%s", kind) + " is up");
+            tries = 0;
             idle();
             return;
         }
@@ -379,8 +427,9 @@ final class Reconnect {
                     host.tell(words(NO_LINK, kind));
                     return;
                 }
-            } else if (kind == CARPLAY && !relinked && !p.starting && now - askedAt >= RELINK_MS) {
-                relinked = true;
+            } else if (kind == CARPLAY && !p.starting && now - askedAt >= RELINK_MS && !(relinked && p.linkUp)) {
+                // one new link; a link that's down is opened each time (it can close long after it was asked to)
+                askedAt = now;
                 connect(p, p.linkUp ? CP_RELINK : CP_DIAL);
             }
         }
@@ -393,10 +442,15 @@ final class Reconnect {
         idle();
         if (byHand) {
             host.tell(words(FAILED, kind));
-        } else if (p != null && (failedAt == 0 || host.now() - failedAt >= QUIET_MS)) {   // no phone: it left, nothing to say
-            failedAt = host.now();
-            host.tell(words(FAILED_AUTO, kind));
+        } else if (p != null) {   // no phone: it left, nothing to say
+            failedQuietly(kind);
         }
+    }
+
+    private void failedQuietly(int kind) {
+        if (failedAt != 0 && host.now() - failedAt < QUIET_MS) return;
+        failedAt = host.now();
+        host.tell(words(FAILED_AUTO, kind));
     }
 
     /** the popup asks what to show; null: the car's own popup, unchanged */
@@ -404,10 +458,11 @@ final class Reconnect {
         if (host.session()) return null;
         Phone p = host.phone();
         if (p == null || !p.known) return null;
-        if (state == HOTSPOT || state == TRYING || state == SETTLE && p.ready && p.wanted) return say(POPUP_TRYING, p, false);
+        if (state == HOTSPOT || state == TRYING || state == SETTLE && lost(p)) return say(POPUP_TRYING, p, false);
         if (host.homeWifi()) {
             if (!host.canTake()) return say(HOME, p, false);
-            return say(busyAt != 0 && host.now() - busyAt <= BUSY_MS ? POPUP_BUSY : POPUP_HOME, p, true);
+            busySaid = busyAt != 0 && host.now() - busyAt <= BUSY_MS;
+            return say(busySaid ? POPUP_BUSY : POPUP_HOME, p, true);
         }
         if (p.starting) return say(POPUP_TRYING, p, false);
         if (!p.ready) return say(NO_LINK, p, false);

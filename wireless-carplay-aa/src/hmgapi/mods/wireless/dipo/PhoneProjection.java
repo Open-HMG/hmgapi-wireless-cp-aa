@@ -60,7 +60,11 @@ final class PhoneProjection {
         return Boolean.TRUE.equals(call("isWLDeviceReadyState", new Class<?>[] { String.class, String.class }, addr, null));
     }
 
-    /** Android Auto is up, wired or wireless */
+    /**
+     * Android Auto is up, wired or wireless. The address stays when the Android Auto app dies in the
+     * middle of a session: nothing is done then until its next session ends or the car restarts,
+     * rather than risk touching one that runs.
+     */
     boolean androidAuto() {
         if (!usable()) return false;
         Object a = call("getAAConnectedBTAddress", new Class<?>[0]);
