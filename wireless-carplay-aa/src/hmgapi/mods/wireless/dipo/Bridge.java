@@ -455,13 +455,15 @@ final class Bridge {
                 } catch (Throwable t) {
                     error("txWatch", t);
                 }
-                if (sCpClient) {
-                    handler().postDelayed(this, 1000);
-                } else {
-                    synchronized (Bridge.class) {
+                synchronized (Bridge.class) {
+                    // Release the reservation before a replacement session can
+                    // see it and decide that it already has a watch.
+                    if (!sCpClient) {
                         sTxWatch = false;
+                        return;
                     }
                 }
+                handler().postDelayed(this, 1000);
             }
         }, 1000);
     }
