@@ -17,6 +17,10 @@ public class HfDeviceBTCMManager {
         return false;
     }
 
+    public boolean IbtcmSppDisconnect(String address) {
+        return false;
+    }
+
     public boolean IbtcmSppOutPutStreamWrite(String address, byte[] buffer) {
         return false;
     }

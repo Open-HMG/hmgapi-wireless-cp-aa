@@ -36,6 +36,10 @@ import hmgapi.hook.Points;
  * own Device Connections page (what the button opens with the features off), only when
  * the unit has no such activity (hook point framework.activity.start_activity_for_result).
  *
+ * Reconnect (setting "reconnect"): the same popup says why Android Auto or CarPlay isn't running
+ * and has a Reconnect button (popup/ReconnectPopup); the work is done in DiPO, for both phones
+ * (dipo/Reconnect's header).
+ *
  * USB drives (setting "usb_drives"): the Android Auto app (HKMC_GPM) starts a wired
  * session for every USB_DEVICE_ATTACHED, so a USB drive (install stick, music) leaves
  * GalConnectionManager "Already AA Starting" with a wired start that never connects, and
@@ -83,11 +87,25 @@ public final class Wireless extends ModEntry {
         if (GPM.equals(app.packageName) && mod.settingBoolean("usb_drives", true)) usbDrives(mod, app);
         if (BTSETTINGS.equals(app.packageName) && mod.settingBoolean("menu", true)) phoneProjectionMenu(mod, app);
         if (SYSTEM_POPUP.equals(app.packageName) && mod.settingBoolean("menu", true)) popupSettings(mod, app);
-        if (DIPO.equals(app.packageName) && (mod.settingBoolean("bridge", true) || mod.settingBoolean("audio", true))) dipo(mod, app);
+        if (SYSTEM_POPUP.equals(app.packageName) && mod.settingBoolean("reconnect", true)) popupReconnect(mod, app);
+        if (DIPO.equals(app.packageName) && (mod.settingBoolean("bridge", true) || mod.settingBoolean("audio", true)
+                || mod.settingBoolean("reconnect", true))) dipo(mod, app);
     }
 
     /**
-     * DiPO (CarPlay): the Bluetooth bridge and Wi-Fi audio, in the mod's DiPO part
+     * The same popup's sentence and Reconnect button, in an app part of its own (it answers to
+     * ReconnectHost in DiPO). Screen callbacks only, no hook.
+     */
+    private void popupReconnect(ModContext mod, LoadedApp app) {
+        try {
+            mod.appPart(app, "hmgapi.mods.wireless.popup.ReconnectPopup").getMethod("start", ModContext.class, LoadedApp.class).invoke(null, mod, app);
+        } catch (Throwable t) {
+            mod.error("Reconnect popup part", t instanceof java.lang.reflect.InvocationTargetException ? t.getCause() : t);
+        }
+    }
+
+    /**
+     * DiPO (CarPlay): the Bluetooth bridge, Wi-Fi audio and Reconnect, in the mod's DiPO part
      * (hmgapi.mods.wireless.dipo.Dipo), which links against DiPO's iAP2 and Bluetooth
      * libraries.
      */
