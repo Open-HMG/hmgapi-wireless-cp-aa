@@ -260,7 +260,9 @@ final class ReconnectHost implements Reconnect.Host {
             try (FileInputStream in = new FileInputStream(HOME_WIFI)) {
                 n = in.read(b);
             }
-            String s = n > 0 ? new JSONObject(new String(b, 0, n, "UTF-8")).optString("state") : "";
+            JSONObject j = new JSONObject(n > 0 ? new String(b, 0, n, "UTF-8") : "{}");
+            if (j.optBoolean("beside")) return false;   // HMG-API's ap2 mode: the hotspot runs beside home Wi-Fi
+            String s = j.optString("state");
             return "up".equals(s) || "searching".equals(s);
         } catch (Throwable t) {
             return false;   // projectionAp still says no when home Wi-Fi has the radio

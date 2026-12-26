@@ -134,8 +134,12 @@ public final class ReconnectHostTest {
     }
 
     static void homeWifi(String state) throws Exception {
+        homeWifi(state, "");
+    }
+
+    static void homeWifi(String state, String more) throws Exception {
         FileWriter w = new FileWriter(ReconnectHost.HOME_WIFI);
-        w.write("{\"state\": \"" + state + "\"}");
+        w.write("{\"state\": \"" + state + "\"" + more + "}");
         w.close();
     }
 
@@ -349,6 +353,22 @@ public final class ReconnectHostTest {
         c.pp.ready = true;
         eq("...the plain popup then", TO + STOPPED + "Android Auto" + BUTTON, c.popup());
         none(c);
+
+        // HMG-API's ap2 mode: home Wi-Fi is up or searching while the projection hotspot runs beside it
+        for (String state : new String[] {"up", "searching"}) {
+            homeWifi(state, ", \"rssi\": -50, \"freq\": 5180, \"beside\": true");
+            c = new Car(PIXEL, true);
+            c.pp.ready = true;
+            eq("home Wi-Fi " + state + " beside the hotspot: the plain popup", TO + STOPPED + "Android Auto" + BUTTON, c.popup());
+            Wifi.asked = 0;
+            c.press().run(3);
+            eq("...a press with the hotspot off asks for it", "1 []", Wifi.asked + " " + c.pp.calls);
+            c.on().run(4);
+            eq("...then the phone", "[connect AA:01 null]", c.pp.calls.toString());
+            none(c);
+        }
+        homeWifi("up", ", \"beside\": false");
+        eq("beside false: home Wi-Fi has the radio", true, new Car(PIXEL, true).popup().contains("home Wi-Fi"));
     }
 
     static void none(Car c) {
