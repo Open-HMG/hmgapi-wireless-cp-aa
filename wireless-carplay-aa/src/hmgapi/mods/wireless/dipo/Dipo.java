@@ -36,6 +36,10 @@ import hmgapi.hook.Points;
  * Now Playing ("now_playing", with the bridge): song, artist and album art on wireless
  * CarPlay, which DiPO only asks the phone for on USB (nowPlaying).
  *
+ * Reconnect ("reconnect"): one more try for wireless Android Auto and CarPlay when the hotspot
+ * comes on late, and the Reconnect button of the car's "connect a phone" popup (Reconnect,
+ * ReconnectHost). Here for Android Auto too, and with the bridge off.
+ *
  * Turn-by-turn is the projection-tbt mod's (Open-HMG/projection-tbt), wired or
  * wireless. On wireless, iAP2 moves from the Bluetooth session to the CarPlay channel and
  * the phone's route guidance subscription is lost with it, so this mod still asks the
@@ -107,6 +111,7 @@ public final class Dipo {
             m.nativePatch(a, "libCarPlayAudio.so");   // offer AAC and Opus on Wi-Fi, 48 kHz music on USB too
             m.nativePatch(a, "libCarPlayUtils.so");   // its AudioConverter calls go to libleafiaaac.so
         }
+        if (m.settingBoolean("reconnect", true)) ReconnectHost.start(m, a, bridge);
         if (!bridge) return;
         rgWatch();
         bridge();

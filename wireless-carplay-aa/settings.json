@@ -42,6 +42,14 @@
       "description": "Settings > Phone Projection, and the Settings button of the car's \"connect a phone\" popup, open Device Connections as on a stock car. With the wireless features on, the first would open the wireless page and the second an app these builds don't have (it crashed). Hooks only (no files changed). Settings > Phone Projection: US/Canada only; other regions keep the stock choice."
     },
     {
+      "key": "reconnect",
+      "type": "toggle",
+      "default": true,
+      "apply": "restart",
+      "title": "Reconnect wireless Android Auto and CarPlay",
+      "description": "Tries again by itself when the car's hotspot starts late. If your phone still doesn't connect, or the car switched to your home Wi-Fi, tap Phone Projection on the home screen, then Reconnect."
+    },
+    {
       "key": "usb_drives",
       "type": "toggle",
       "default": true,

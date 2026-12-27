@@ -10,7 +10,7 @@ public final class ModContext {
     public final Map<String, Boolean> settings = new LinkedHashMap<String, Boolean>();
     public final Map<String, MethodHook> hooks = new LinkedHashMap<String, MethodHook>();
     public final List<String> logs = new ArrayList<String>();
-    public int dipoStarts;
+    public int dipoStarts, popupStarts;
     public boolean settingBoolean(String key, boolean fallback) {
         return settings.containsKey(key) ? settings.get(key) : fallback;
     }
@@ -20,6 +20,7 @@ public final class ModContext {
     }
     public void publish(String service, Object value) {}
     public Class<?> appPart(LoadedApp app, String name) {
+        if ("hmgapi.mods.wireless.popup.ReconnectPopup".equals(name)) return PopupPart.class;
         if (!"hmgapi.mods.wireless.dipo.Dipo".equals(name)) throw new AssertionError(name);
         return DipoPart.class;
     }
@@ -27,5 +28,8 @@ public final class ModContext {
     public void error(String message, Throwable error) { throw new AssertionError(message, error); }
     public static final class DipoPart {
         public static void start(ModContext mod, LoadedApp app) { mod.dipoStarts++; }
+    }
+    public static final class PopupPart {
+        public static void start(ModContext mod, LoadedApp app) { mod.popupStarts++; }
     }
 }

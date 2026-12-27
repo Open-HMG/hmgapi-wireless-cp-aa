@@ -147,13 +147,20 @@ public final class HooksTest {
         h.before(c, i);
         eq("a build with that app: as stock", Wireless.INTEGRATED_CLASS, i.getComponent().getClassName());
         eq("menu off: no popup hook", "[]", keys(load(Wireless.SYSTEM_POPUP, "menu")));
+        // Reconnect's part: its own setting, in the popup's app only
+        eq("the popup: Reconnect's app part starts", 1, m.popupStarts);
+        eq("...with menu off too", 1, load(Wireless.SYSTEM_POPUP, "menu").popupStarts);
+        m = load(Wireless.SYSTEM_POPUP, "reconnect");
+        eq("reconnect off: no part, the menu hook unchanged", "0 [framework.activity.start_activity_for_result]", m.popupStarts + " " + keys(m));
+        eq("not in the settings app", 0, load(Wireless.BTSETTINGS).popupStarts);
     }
 
     static void dipo() {
         ModContext m = load(Wireless.DIPO);
         eq("DiPO: its app part starts, no hooks from here", "1 []", m.dipoStarts + " " + keys(m));
-        m = load(Wireless.DIPO, "bridge", "audio");
-        eq("bridge and audio off: no DiPO part", 0, m.dipoStarts);
+        eq("DiPO: only reconnect on, its part starts", 1, load(Wireless.DIPO, "bridge", "audio").dipoStarts);
+        eq("DiPO: only the bridge on, the same", 1, load(Wireless.DIPO, "audio", "reconnect").dipoStarts);
+        eq("bridge, audio and reconnect off: no DiPO part", 0, load(Wireless.DIPO, "bridge", "audio", "reconnect").dipoStarts);
         check("no turn-by-turn hooks in GPM (projection-tbt's)", !keys(load(Wireless.GPM)).toString().contains("navigation"));
     }
 }
