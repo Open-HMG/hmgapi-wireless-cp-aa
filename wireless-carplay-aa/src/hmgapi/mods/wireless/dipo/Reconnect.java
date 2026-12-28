@@ -67,7 +67,7 @@ final class Reconnect {
     static final class Phone {
         final String addr;
         final int kind;
-        /** the car knows it for wireless projection */
+        /** the car knows it for wireless projection, and the owner has that on: only then is there anything to do or say */
         boolean known;
         /** a connect can work: Android's data link is up and it asked for projection; the iPhone bridge is on */
         boolean ready;

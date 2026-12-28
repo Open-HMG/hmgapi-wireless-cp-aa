@@ -83,13 +83,21 @@ final class PhoneProjection {
         return a instanceof String && !((String) a).isEmpty() ? (String) a : null;
     }
 
-    /** the owner's settings connect this phone by themselves (user: 0 guest or no profiles, 1, 2) */
-    boolean automatic(Object info, int user) {
+    /**
+     * The owner has Android Auto on, for this phone too (user: 0 guest or no profiles, 1, 2). With one
+     * of these off the car starts nothing, whoever asks.
+     */
+    boolean on(Object info, int user) {
         String profile = user == 1 ? "_dr1" : user == 2 ? "_dr2" : "";
         ContentResolver r = context.getContentResolver();
-        return yes(info, "getWLDAutoConnection") && yes(info, "getWLDOnOff") && yes(info, "getWLDInitPopup")
+        return yes(info, "getWLDOnOff")
                 && Settings.System.getInt(r, "androidauto_information" + profile, 0) == 1
                 && Settings.System.getInt(r, "phoneprojection_setting_enable_wireless" + profile, -1) != 0;
+    }
+
+    /** ...and the owner's settings connect this phone by themselves */
+    boolean automatic(Object info) {
+        return yes(info, "getWLDAutoConnection") && yes(info, "getWLDInitPopup");
     }
 
     /** the phone's own "ready" once more: the car then goes through its own checks and the owner's choices again */

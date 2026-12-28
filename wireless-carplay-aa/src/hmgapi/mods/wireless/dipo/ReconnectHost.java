@@ -223,10 +223,10 @@ final class ReconnectHost implements Reconnect.Host {
             Reconnect.Phone p = new Reconnect.Phone(addr, Reconnect.ANDROID_AUTO);
             int user = user();
             Object info = projection.usable() ? projection.info(addr, user) : null;
-            if (info == null) return p;
+            if (info == null || !projection.on(info, user)) return p;
             p.known = true;
             p.ready = projection.ready(addr);
-            p.wanted = projection.automatic(info, user);
+            p.wanted = projection.automatic(info);
             p.linkUp = m.IbtcmIsSppConnectedDevice(addr);
             p.calling = calling;
             return p;

@@ -397,6 +397,20 @@ public final class ReconnectHostTest {
         c.receivers.get(CALL).onReceive(c, new Intent(CALL).putExtra("STATUS", 0));
         eq("...after it, the button", TO + LOST + AGAIN, c.popup());
 
+        // Android Auto turned off by the owner: the car wouldn't start it, so no button, and a press drops no Bluetooth
+        for (int k = 0; k < 6; k++) {
+            c = new Car(PIXEL, true);
+            if (k % 3 == 0) Settings.System.values.put("androidauto_information", 0);
+            else if (k % 3 == 1) c.pp.info.on = false;
+            else Settings.System.values.put("phoneprojection_setting_enable_wireless", 0);
+            c.btcm.link = k > 2;
+            c.on().run(20);
+            String popup = c.popup();
+            c.press().run(100);
+            eq(new String[] { "Android Auto", "this phone's Android Auto", "wireless projection" }[k % 3] + " turned off, the link " + (k > 2 ? "up" : "down")
+                    + ": the car's own popup, a press does nothing", TO + "null [] [] []", popup + " " + c.pp.calls + " " + c.btcm.bluetooth + " " + Notices.told);
+        }
+
         // Bluetooth is slow, or the phone stays away
         c = new Car(PIXEL, true);
         c.btcm.takes = 100000;
