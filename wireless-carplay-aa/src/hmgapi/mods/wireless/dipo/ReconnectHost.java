@@ -234,9 +234,9 @@ final class ReconnectHost implements Reconnect.Host {
             Object info = projection.usable() ? projection.info(addr, user) : null;
             if (info == null || !projection.on(info, user)) return p;
             p.known = true;
-            p.ready = projection.ready(addr);
-            p.wanted = projection.automatic(info);
             p.linkUp = m.IbtcmIsSppConnectedDevice(addr);
+            p.ready = p.linkUp && projection.ready(addr);   // the car's "ready" outlives the link when the Android Auto app has died
+            p.wanted = projection.automatic(info);
             p.calling = calling || held;
             p.voice = voice();
             return p;
@@ -351,7 +351,7 @@ final class ReconnectHost implements Reconnect.Host {
      */
     private boolean relink(String addr) {
         HfDeviceBTCMManager m = btcm;
-        String no = m == null ? "no Bluetooth manager yet" : relinking ? "it's doing that already" : calling || held ? "a call is on" : session() ? "a phone projects" : null;
+        String no = m == null ? "no Bluetooth manager yet" : relinking ? "it's doing that already" : calling || held ? "a call is on" : voice() ? "the hands-free sound is open" : session() ? "a phone projects" : null;
         if (no != null) {
             log("Bluetooth isn't disconnected: " + no);
             return false;
@@ -386,7 +386,8 @@ final class ReconnectHost implements Reconnect.Host {
                 log("Bluetooth didn't disconnect: left as it is");
                 return false;
             }
-            if (now() - asked >= RELINK_ASK_MS && !calling && !held) {   // the car may have been busy
+            // the car may have been busy. Asked or not, it's looked at until then: it may still disconnect, and then has to connect again
+            if (now() - asked >= RELINK_ASK_MS && !calling && !held && !voice() && !session()) {
                 m.IbtcmDisconnect(addr);
                 asked = now();
             }

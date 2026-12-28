@@ -216,6 +216,9 @@ final class Reconnect {
     private boolean busySaid;
     /** the Android phone whose data link was up before the hotspot came on: what it asked for then is lost */
     private String early;
+    /** ...the same phone, also when its data link has closed since: told, once, that Android Auto didn't start */
+    private String waiting;
+    private long waitingAt;
     /** the phone whose session the hotspot went off under, until it projects again or its try is over */
     private Phone cut;
     /** when that session was seen to have ended (-1: not yet), when the hotspot came back, since when we watch */
@@ -262,7 +265,10 @@ final class Reconnect {
         boolean live = host.session();
         if (live) {
             tries = 0;
-            if (cut != null && endedAt >= 0) drop("%s is up again");   // an old story
+            if (cut != null && endedAt >= 0) {   // an old story
+                drop("%s is up again");
+                if (state == CUT) idle();
+            }
         }
         if (up) {
             Phone p = host.phone();
@@ -275,12 +281,16 @@ final class Reconnect {
                 return;
             }
             early = p != null && p.kind == ANDROID_AUTO && (p.ready || p.linkUp) ? p.addr : null;
+            if (early != null) waiting = early;
+            else if (p == null || !p.addr.equals(waiting) || backAt - waitingAt >= CUT_MS) waiting = null;
             settle(SETTLE_MS);
             return;
         }
         Phone here = live ? null : host.phone();
         if (here != null && here.kind == ANDROID_AUTO && here.ready && (here.wanted || state == TRYING)) stuckUntil = host.now() + TRY_MS;
         if (state == HOTSPOT) return;
+        waitingAt = host.now();
+        if (live || state != SETTLE && (state != TRYING || pressed)) waiting = null;
         if (state == SETTLE || state == TRYING) {
             host.log("the hotspot went off: this try ends");
             boolean tell = state == TRYING && pressed && !live;
@@ -420,7 +430,7 @@ final class Reconnect {
         }
         idle();
         if (host.hotspot() != ON || host.homeWifi()) {
-            drop("the hotspot isn't on any more: no try for %s");
+            drop(host.homeWifi() ? "home Wi-Fi has the radio: no try for %s" : "the hotspot isn't on any more: no try for %s");
             return;
         }
         if (now - relinksAt >= QUIET_MS) relinks = 0;
@@ -470,8 +480,23 @@ final class Reconnect {
             tries = 0;
             return;
         }
-        if (host.hotspot() != ON) return;
         Phone p = host.phone();
+        boolean first = p != null && p.kind == ANDROID_AUTO && p.known && p.wanted && p.addr.equals(waiting);
+        if (host.hotspot() != ON) {
+            if (first) host.log("the hotspot isn't on any more: no try for Android Auto");
+            return;
+        }
+        if (first && !p.linkUp) {
+            early = null;   // from now on it asks with the hotspot on
+            if (host.now() - backAt < SETTLE_MS + READY_MS) {   // it may open its data link again
+                settle(POLL_MS);
+                return;
+            }
+            host.log("the phone's data link closed before Android Auto was up, and stays down: left to the button");
+            failedQuietly(p.kind);
+            return;
+        }
+        if (first && early == null) host.log("the phone's data link is back: it asks for itself");
         if (p == null || !lost(p)) return;
         if (p.starting) {
             settle(POLL_MS);

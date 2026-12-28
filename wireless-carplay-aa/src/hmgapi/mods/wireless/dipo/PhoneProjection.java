@@ -2,7 +2,7 @@ package hmgapi.mods.wireless.dipo;
 
 import android.content.ContentResolver;
 import android.content.Context;
-import android.os.SystemClock;
+import android.os.IBinder;
 import android.provider.Settings;
 
 import java.lang.reflect.InvocationTargetException;
@@ -21,19 +21,18 @@ final class PhoneProjection {
     private static final String ANDROID_AUTO = "com.hkmc.gpm.GpmManager";
     /** the manager's own constants, PHONEPROJECTION_DEVICE_READY and PHONEPROJECTION_CONNECT_STATE_DISCONNECTED: ready for wireless projection; not projecting, nor connecting */
     private static final int READY = 1, DISCONNECTED = 4;
-    /** the Android Auto app has said "no session" this long, asked at least every LOOKED_MS: the address it left behind is old */
-    static final long GONE_MS = 20000, LOOKED_MS = 10000;
+    /** the Android Auto app's own status for a start under way; from 4 on there is a session */
+    private static final int STARTING = 3;
 
     private final Context context;
     private final HashSet<String> missing = new HashSet<String>();
     private Object manager;
     private boolean usable;
     private Object app;
-    /** the Android Auto app's word has been "a session" once while there was one: this build's can be trusted */
-    private boolean told;
-    /** since when, and when last, it said "no session" with an address still there (-1: it doesn't) */
-    private long goneSince = -1, goneLast;
-    private boolean gone;
+    /** the Android Auto app's process that last said it has a session; null: none said so, or that session is over */
+    private IBinder process;
+    /** what the log has already said about this session */
+    private boolean saidNo, saidDead;
 
     PhoneProjection(Context context) {
         this.context = context;
@@ -71,46 +70,72 @@ final class PhoneProjection {
         return Integer.valueOf(0).equals(info.getClass().getMethod("getWLTransferType").invoke(info));
     }
 
-    /** its data link is up and it asked for projection */
+    /** it asked for projection; the car goes on saying so after its data link has closed */
     boolean ready(String addr) {
         return Boolean.TRUE.equals(call("isWLDeviceReadyState", new Class<?>[] { String.class, String.class }, addr, null));
     }
 
     /**
-     * Android Auto is up, wired or wireless: the car has the address of its phone. That address stays
-     * when the Android Auto app dies in the middle of a session, so the app is asked too. Only its
-     * "no" for GONE_MS on end counts, and only where it has said "yes" before: anything less is a
-     * session that runs, and isn't touched.
+     * Android Auto is up, wired or wireless: its app says so, or the car has the address of its phone.
+     * Neither is enough alone. Over the cable the address comes only when the phone asks to pair. The
+     * app can say "no" while its session runs: a new data link that the phone doesn't answer on does
+     * that. And the address stays when the app dies in the middle of a session. So "no" with an
+     * address there counts only once the process that had the session is dead and the new one, if
+     * any, has none either; anything less is a session that runs, and isn't touched.
      */
     boolean androidAuto() {
-        if (androidAutoPhone() == null) {
-            goneSince = -1;
-            return gone = false;
-        }
+        boolean address = androidAutoPhone() != null;
         Boolean up = appConnected();
-        if (up == null || up || !told) {
-            if (up != null && up) told = true;
-            goneSince = -1;
-            gone = false;
+        if (up != null && up) {
+            IBinder b = service();
+            if (b != null) process = b;
+            saidNo = saidDead = false;
             return true;
         }
-        long now = SystemClock.uptimeMillis();
-        if (goneSince < 0 || !gone && now - goneLast > LOOKED_MS) goneSince = now;
-        goneLast = now;
-        if (!gone && now - goneSince >= GONE_MS) {
-            gone = true;
-            Dipo.log("reconnect: the car still has a phone on Android Auto, but the Android Auto app has had no session for " + GONE_MS / 1000 + " s: taken as ended");
+        if (!address) {
+            process = null;
+            saidNo = saidDead = false;
+            return false;
         }
-        return !gone;
+        if (up == null) return true;
+        if (process == null || process.pingBinder() || counted()) {
+            if (!saidNo) Dipo.log("reconnect: the Android Auto app says it has no session, but the car has a phone on Android Auto and nothing shows that it has ended: taken as running");
+            saidNo = true;
+            return true;
+        }
+        if (!saidDead) Dipo.log("reconnect: the car still has a phone on Android Auto, but the Android Auto app has died: taken as ended");
+        saidDead = true;
+        return false;
     }
 
     /** the Android Auto app has a session, wired or wireless; null: can't tell */
     private Boolean appConnected() {
+        return (Boolean) ask("isGpmConnected");
+    }
+
+    /** the app counts a session though it says "no": not one that is only starting. Can't tell: it does */
+    private boolean counted() {
+        Object mode = ask("getGPMConnectedMode"), status = ask("getGpmStatus");
+        return mode == null || status == null || !mode.equals(0) && !status.equals(STARTING);
+    }
+
+    /** null: this build can't be asked that, which is logged once */
+    private Object ask(String what) {
         try {
             if (app == null) app = Class.forName(ANDROID_AUTO).getConstructor(Context.class).newInstance(context);
-            return (Boolean) app.getClass().getMethod("isGpmConnected").invoke(app);
+            return app.getClass().getMethod(what).invoke(app);
         } catch (Throwable t) {
-            once("the Android Auto app can't be asked about its session", t);
+            once("the Android Auto app can't be asked about its session (" + what + ")", t);
+            return null;
+        }
+    }
+
+    /** the Android Auto app's own service, or null: it isn't running, or can't be looked up here */
+    private IBinder service() {
+        try {
+            return (IBinder) Class.forName("android.os.ServiceManager").getMethod("getService", String.class).invoke(null, "gpm");
+        } catch (Throwable t) {
+            once("the Android Auto app's service can't be looked up", t);
             return null;
         }
     }

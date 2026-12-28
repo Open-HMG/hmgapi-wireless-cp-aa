@@ -43,7 +43,7 @@ public final class ReconnectTest {
             timers.add(new Object[] { now + ms, run });
         }
 
-        /** as strict as the car: an Android phone is ready only over a data link that is up */
+        /** as ReconnectHost says it: an Android phone is ready only over a data link that is up (the car itself can go on calling it ready) */
         public Reconnect.Phone phone() {
             if (phone != null && phone.kind == Reconnect.ANDROID_AUTO && !phone.linkUp) phone.ready = false;
             return phone;
@@ -188,6 +188,7 @@ public final class ReconnectTest {
         cut();
         movesTwice();
         bluetoothByItself();
+        closedEarly();
         logged();
         stuck();
         bluetoothAgain();
@@ -704,6 +705,73 @@ public final class ReconnectTest {
         eq("...then it goes down: Bluetooth would be the fourth", "0 [" + AUTO_AA + "]", count(f, "bluetooth") + " " + f.told);
     }
 
+    /** the hotspot moves while the phone's first start is under way, before there is a session, and its data link closes */
+    static void closedEarly() {
+        for (final long closes : new long[] { 500, 4000 }) {
+            for (int moves = 1; moves < 3; moves++) {
+                Fake f = firstStart(closes, moves);
+                f.run(20);
+                String when = "a first start loses its hotspot (" + moves + "x) and its data link after " + closes + " ms: ";
+                eq(when + "the phone gets its 20 s", "[]", f.told.toString());
+                check(when + "...the popup has the button", f.popup().endsWith("[Reconnect]"));
+                f.run(15);
+                eq(when + "...then the notice", "[] [" + AUTO_AA + "]", f.connects + " " + f.told);
+                check(when + "...and the log says why", f.logs.toString().contains("data link closed before Android Auto was up"));
+                f.run(1000);
+                eq(when + "...once", 1, f.told.size());
+            }
+        }
+        for (int k = 0; k < 4; k++) {
+            Fake f = firstStart(500, 1);
+            f.run(8);
+            if (k == 0) f.phone.linkUp = f.phone.ready = true;
+            else if (k == 1) f.phone = null;
+            else if (k == 2) f.phone.wanted = false;
+            else f.session = true;
+            f.run(300);
+            eq(new String[] { "...it opens the link again: it asks for itself, left alone", "...it left: no notice", "...turned off: no notice", "...it's up: no notice" }[k],
+                    "[] []", f.connects + " " + f.told);
+        }
+        Fake f = firstStart(500, 1);
+        f.run(2);
+        f.down();
+        f.run(3600);
+        f.up();
+        f.run(100);
+        eq("...the hotspot is back an hour later: that start is an old story", "[] []", f.connects + " " + f.told);
+        f = with(android());
+        f.up();
+        f.run(3);
+        f.session = true;
+        f.run(100);
+        f.session = f.phone.linkUp = false;   // ended on the phone
+        f.down();
+        f.up();
+        f.run(100);
+        eq("...so is one that worked: no notice when the hotspot moves after it", "[] []", f.connects + " " + f.told);
+    }
+
+    /** the phone has asked, with the hotspot on; then this many moves, 3 s apart */
+    static Fake firstStart(long closes, int moves) {
+        final Fake f = on(android());
+        f.run(10);
+        f.start = f.now;
+        for (int k = 0; k < moves; k++) {
+            f.at(3000 * k, new Runnable() {
+                public void run() {
+                    f.down();
+                    f.up();
+                }
+            });
+        }
+        f.at(closes, new Runnable() {
+            public void run() {
+                f.phone.linkUp = false;
+            }
+        });
+        return f;
+    }
+
     /** each way out leaves a line in the log, as there was none on the reviewer's car */
     static void logged() {
         Object[][] cases = {
@@ -711,6 +779,7 @@ public final class ReconnectTest {
             { "it was away", new Step() { public void go(Fake f) { f.phone = null; } } },
             { "another phone", new Step() { public void go(Fake f) { f.phone = android2(); } } },
             { "up again by itself", new Step() { public void go(Fake f) { f.session = true; } } },
+            { "home Wi-Fi has the radio", new Step() { public void go(Fake f) { f.home = true; } } },
             { "isn't on any more", new Step() { public void go(Fake f) { f.hotspot = Reconnect.OTHER; } } },
             { "by itself: left alone", new Step() { public void go(Fake f) { f.phone.linkUp = f.phone.ready = true; } } },
             { "stays off", new Step() { public void go(Fake f) { f.down(); } } },
