@@ -14,7 +14,7 @@ public class AlertDialog implements DialogInterface {
     public final Button ok = new Button(), extra = new Button(), third = new Button();
     public final View gap = new View(), thirdGap = new View();
     public DialogInterface.OnClickListener press;
-    public boolean showing = true;
+    public boolean showing = true, hasThird = true;
     public int set, place;
 
     public AlertDialog(String text, boolean twoButtons) {
@@ -28,7 +28,7 @@ public class AlertDialog implements DialogInterface {
     }
 
     public boolean isShowing() { return showing; }
-    public Button getButton(int which) { return which == BUTTON_POSITIVE ? extra : which == BUTTON_NEUTRAL ? third : ok; }
+    public Button getButton(int which) { return which == BUTTON_POSITIVE ? extra : which == BUTTON_NEUTRAL ? hasThird ? third : null : ok; }
     public View findViewById(int id) { return id == android.R.id.message ? message : id == 2 ? gap : id == 3 ? thirdGap : null; }
 
     public void setMessage(CharSequence text) {

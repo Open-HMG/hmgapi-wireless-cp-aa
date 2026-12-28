@@ -76,6 +76,11 @@ public final class HotspotAddressTest {
         private String other = "x";
     }
 
+    /** a build whose class doesn't keep its one object */
+    static class NotKept {
+        private Lookup lookup = new Lookup(new WifiManager());
+    }
+
     static final class App extends Context {
         BroadcastReceiver receiver;
 
@@ -174,6 +179,15 @@ public final class HotspotAddressTest {
         app.hotspot(13);
         Handler.run(20000);
         eq("a build without such a class: said once, left alone", 1, mod.errors.size());
+        Points.explorer = NotKept.class;
+        mod.errors.clear();
+        app = new App();
+        HotspotAddress.start(mod, new LoadedApp(app));
+        app.hotspot(13);
+        Handler.run(20000);
+        app.hotspot(13);
+        Handler.run(20000);
+        eq("a build that doesn't keep its one object in the class: said once too", 1, mod.errors.size());
         Points.mapped = false;
         app = new App();
         HotspotAddress.start(mod, new LoadedApp(app));

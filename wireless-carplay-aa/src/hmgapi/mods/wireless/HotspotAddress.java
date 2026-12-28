@@ -93,10 +93,11 @@ final class HotspotAddress {
     private void refresh() throws Exception {
         Class<?> c = Points.cls(cl, EXPLORER);
         Object explorer = null;
-        Field place = null;
+        Field own = null, place = null;
         for (Field f : c.getDeclaredFields()) {
             boolean isStatic = Modifier.isStatic(f.getModifiers());
             if (isStatic && f.getType() == c && explorer == null) {
+                own = f;
                 f.setAccessible(true);
                 explorer = f.get(null);
             } else if (!isStatic && isLookup(f.getType())) {
@@ -105,6 +106,7 @@ final class HotspotAddress {
             }
         }
         if (place == null) throw new IllegalStateException("no address lookup in " + c.getName());
+        if (own == null) throw new IllegalStateException(c.getName() + " doesn't keep its one object");
         if (explorer == null) return;   // the app hasn't started its wireless side yet: its first lookup is still to come
         place.setAccessible(true);
         Object old = place.get(explorer);

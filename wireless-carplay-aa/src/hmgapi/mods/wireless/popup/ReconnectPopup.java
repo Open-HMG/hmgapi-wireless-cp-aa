@@ -167,15 +167,19 @@ public final class ReconnectPopup {
         Button ok = d.getButton(DialogInterface.BUTTON_NEGATIVE), second = d.getButton(DialogInterface.BUTTON_POSITIVE),
                 third = d.getButton(DialogInterface.BUTTON_NEUTRAL);
         TextView message = (TextView) d.findViewById(android.R.id.message);
-        if (ok == null || second == null || third == null || message == null) {
+        if (ok == null || second == null || message == null) {
             once("the car's popup isn't as expected, it stays as it is", null);
             return;
         }
         if (d != ours) {
             // the one-button form's OK is the negative button
-            if (text == null || ok.getVisibility() != View.VISIBLE || third.getVisibility() == View.VISIBLE) return;
+            if (text == null || ok.getVisibility() != View.VISIBLE || third != null && third.getVisibility() == View.VISIBLE) return;
             boolean two = second.getVisibility() == View.VISIBLE;
             if (two && !neverSet()) return;
+            if (two && third == null) {   // only that form needs the third place
+                once("the car's two-button popup has no place for a third, it stays as it is", null);
+                return;
+            }
             place = two ? DialogInterface.BUTTON_NEUTRAL : DialogInterface.BUTTON_POSITIVE;
             ours = d;
             stock = message.getText();
