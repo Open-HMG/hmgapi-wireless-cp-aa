@@ -24,8 +24,8 @@ import hmgapi.hook.Points;
  * The hotspot's address in the Android Auto app (HKMC_GPM), which tells the phone where to
  * connect. The app looks its own address and MAC up once and keeps them for as long as it runs.
  * On a stock car they never change. HMG-API's second hotspot moves the projection hotspot to
- * wlan1, and to another address range when home Wi-Fi has the same one; from then on the phone
- * joins the hotspot, calls the old address, and the car says "phone not responding", at every try
+ * an interface of its own, and to another address range when home Wi-Fi has the same one; from then
+ * on the phone joins the hotspot, calls the old address, and the car says "phone not responding", at every try
  * until the app starts again.
  *
  * So each time the hotspot has come on, the app's lookup is done anew: a second object of its own
