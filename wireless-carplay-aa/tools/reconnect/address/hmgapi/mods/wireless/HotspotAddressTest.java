@@ -142,6 +142,25 @@ public final class HotspotAddressTest {
         Handler.run(60000);
         eq("looked at for 10 s after \"on\", not for ever", "B 10.3.3.1", Explorer.me.told());
 
+        // outside HMG-API's ap2 mode the interface it looks at is the car's own Wi-Fi client once the hotspot is off
+        address = "192.168.1.20";
+        mac = "HOME";
+        before = Explorer.me.lookup;
+        app.hotspot(10);
+        app.hotspot(11);
+        Handler.run(20000);
+        eq("the hotspot goes off, home Wi-Fi has an address: not taken", "true B 10.3.3.1", (Explorer.me.lookup == before) + " " + Explorer.me.told());
+        address = "10.3.3.1";
+        mac = "B";
+        app.hotspot(13);
+        Handler.run(1000);
+        address = "192.168.1.20";
+        mac = "HOME";
+        app.hotspot(10);
+        app.hotspot(11);
+        Handler.run(20000);
+        eq("...off again 1 s after \"on\": the looks still to come are dropped", "true B 10.3.3.1", (Explorer.me.lookup == before) + " " + Explorer.me.told());
+
         mod.on = false;
         app.move("10.1.1.1", "A");
         Handler.run(20000);
