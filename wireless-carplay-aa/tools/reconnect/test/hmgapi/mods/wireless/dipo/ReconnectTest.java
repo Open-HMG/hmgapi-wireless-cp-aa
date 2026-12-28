@@ -880,6 +880,16 @@ public final class ReconnectTest {
         f.phone = android();
         f.run(100);
         eq("...the other way round too", "[0:relink] 1", f.connects + " " + f.told.size());
+        Reconnect.Phone p = android();
+        p.ready = p.linkUp = false;
+        f = on(p).press();
+        f.run(11);
+        f.phone = null;   // Bluetooth again
+        f.run(5);
+        f.phone = new Reconnect.Phone("AA:02", Reconnect.ANDROID_AUTO);
+        f.phone.known = f.phone.ready = f.phone.linkUp = true;   // connected by hand only
+        f.run(200);
+        eq("another Android phone comes instead of the pressed one: not asked, the try ends", "[10:bluetooth] 1", f.connects + " " + f.told.size());
     }
 
     static String last(Fake f) {

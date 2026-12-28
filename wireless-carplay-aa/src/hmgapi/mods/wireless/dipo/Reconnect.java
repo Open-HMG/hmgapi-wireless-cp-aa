@@ -198,6 +198,8 @@ final class Reconnect {
     /** this try was pressed for; the phone was asked; the new data link (iPhone) or Bluetooth connection (Android) was used up */
     private boolean pressed, asked, relinked;
     private int kind;
+    /** the phone this try is for */
+    private String addr;
     private long until, onAt, hotspotAsked, askedAt;
     /** the last "busy" and the last quiet failure (0: none) */
     private long busyAt, failedAt;
@@ -516,6 +518,7 @@ final class Reconnect {
         state = TRYING;
         pressed = byHand;
         kind = p.kind;
+        addr = p.addr;
         asked = false;
         relinked = false;
         askedAt = host.now();
@@ -574,7 +577,7 @@ final class Reconnect {
         }
         long now = host.now();
         Phone p = host.phone();
-        if (p != null && p.kind != kind) {   // another phone took over: it has its own connection to make
+        if (p != null && !p.addr.equals(addr)) {   // another phone took over: it has its own connection to make
             host.log("another phone is connected now: this try ends");
             cut = null;
             idle();
