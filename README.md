@@ -102,6 +102,10 @@ Open the mod in HMG-API to change its settings. Tap **Save settings** before
   and connects Bluetooth again; it isn't offered during a call. The mod also tries once by
   itself each time the car's hotspot starts late, or goes off and on while your phone is
   projecting; after three such tries in an hour that bring nothing, it leaves it to the button.
+  If the hotspot's restart cut Android Auto off and the phone's link doesn't come back, it
+  connects Bluetooth again by itself, about a minute later and once: a notice says so, and
+  music and spoken directions stop for a moment. It waits for a call to end first, does this
+  three times an hour at most, and never for a phone you disconnected or that left.
   When the hotspot comes back with another address, as with HMG-API's second hotspot, Android
   Auto uses the new one: you don't have to remove and add your phone again.
 

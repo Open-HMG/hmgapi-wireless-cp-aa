@@ -21,7 +21,7 @@ package hmgapi.mods.wireless.dipo;
  *    the car says "connecting" for ever.
  *  - the phone's data link has long been up again, but the car counts it as not ready: it came
  *    back while the old session wasn't over. So the try is AA_FRESH, not AA_READY.
- * A session that goes on through all this is never touched.
+ * A session that goes on through all this is never touched. Each way out of it is logged.
  *
  * A start that loses its hotspot before there is a session hangs the same way, until the car gives
  * it up. While it can (stuck), a try is AA_FRESH and a press AA_AGAIN: both say "not connected"
@@ -51,7 +51,15 @@ package hmgapi.mods.wireless.dipo;
  * An Android phone opens its data link itself, to a car that listens for it. The car listens when
  * Bluetooth connects and when the phone closes the link, but not after closing it itself, which it
  * does when a start brought nothing for 45 s. From then on only a new Bluetooth connection helps,
- * and a press makes one (AA_RELINK). Never by itself: calls and music drop out for a moment.
+ * and a press makes one (AA_RELINK). Music and spoken directions stop for that moment, so it's made
+ * without a press only when all of this is true (linkDown):
+ *  - the hotspot cut this phone's Android Auto off, and the car's own new start had its time;
+ *  - the phone was connected for calls all the while (a phone that left makes its own connection when
+ *    it's back) and the owner has neither turned it off nor disconnected it;
+ *  - no session, and no call for LINK_MS: a call is waited for, however long it takes;
+ *  - it's one of the AUTO_TRIES. A session starts their count again, so there is a second limit that
+ *    it doesn't: one for each cut, AUTO_TRIES in QUIET_MS, and after one that brought no session
+ *    none for QUIET_MS.
  *
  * No Android here (host-tested): ReconnectHost is the host. Every method is synchronized; the
  * host runs the timers on one thread.
@@ -87,6 +95,8 @@ final class Reconnect {
         boolean refused;
         /** Android: a call is on, over the car's Bluetooth */
         boolean calling;
+        /** Android: the car's hands-free sound is open: a call, or the phone's assistant */
+        boolean voice;
 
         Phone(String addr, int kind) {
             this.addr = addr;
@@ -135,10 +145,8 @@ final class Reconnect {
         /** the phone that projects over Wi-Fi now (its address and kind are all that counts), or null */
         Phone live();
 
-        /** this phone's data link is up, whether it's connected for calls or not */
-        boolean linked(String addr);
-
-        void connect(Phone p, int way);
+        /** false: nothing was asked for (a call or a session is on, it's under way already, this car lacks the call) */
+        boolean connect(Phone p, int way);
 
         /** the car's own short notice */
         void tell(String text);
@@ -176,6 +184,7 @@ final class Reconnect {
             POPUP_HOME = "The car is using your home Wi-Fi. Tap Reconnect to switch back and start %s.",
             POPUP_TRYING = "%s is connecting. This can take a minute.",
             POPUP_LINK = "%s lost its link to your phone. Tap Reconnect to connect Bluetooth again. Music stops for a moment.",
+            RELINKING = "%s lost its link to your phone. Connecting Bluetooth again, music stops for a moment.",
             IN_CALL = "%s lost its link to your phone. After your call, tap Phone Projection, then Reconnect.",
             NO_LINK = "%s can't reach your phone. Turn Bluetooth off and on again on the phone.",
             HOME = "The car is using your home Wi-Fi, so %s can't connect now. It reconnects when the car leaves home Wi-Fi.",
@@ -211,6 +220,16 @@ final class Reconnect {
     private Phone cut;
     /** when that session was seen to have ended (-1: not yet), when the hotspot came back, since when we watch */
     private long endedAt, backAt, cutAt;
+    /** the car's own new start had a hotspot */
+    private boolean ownStart;
+    /** the cut phone wasn't connected all the while, its owner stopped it, or we stopped looking; it has had its new Bluetooth connection */
+    private boolean left, cutRelinked;
+    /** the cut phone is in a call; when that was last so, and when its data link was last seen down (-1: not yet) */
+    private boolean inCall;
+    private long callAt, downAt;
+    /** new Bluetooth connections nobody pressed for, and since when; unlike tries, a session doesn't clear them */
+    private int relinks;
+    private long relinksAt;
     /** a start for an Android phone that the hotspot went off under may hang until then */
     private long stuckUntil;
     /** the Android phone was ready when the hotspot came back: one that got ready since then asked with the hotspot on */
@@ -243,16 +262,15 @@ final class Reconnect {
         boolean live = host.session();
         if (live) {
             tries = 0;
-            if (endedAt >= 0) cut = null;   // it projects again: an old story
+            if (cut != null && endedAt >= 0) drop("%s is up again");   // an old story
         }
         if (up) {
             Phone p = host.phone();
             readyThen = p != null && p.ready;
             if (state != IDLE && state != CUT) return;   // a press is waiting for it
             backAt = host.now();
-            // an Android phone whose data link comes up only now asks for itself, as on any drive
-            if (cut != null && cut.kind == ANDROID_AUTO && !live && !host.linked(cut.addr)) cut = null;
-            if (cut != null) {
+            if (cut != null && p != null && !p.addr.equals(cut.addr)) drop("another phone is connected now: %s isn't started again");
+            if (cut != null) {   // kept with its data link down too: watched() says what becomes of it
                 watch();
                 return;
             }
@@ -272,7 +290,8 @@ final class Reconnect {
         Phone p = live ? host.live() : null;
         if (p != null) {
             cut = p;
-            endedAt = -1;
+            endedAt = callAt = downAt = -1;
+            ownStart = left = cutRelinked = inCall = false;
         }
         if (cut != null) watch();
     }
@@ -285,7 +304,11 @@ final class Reconnect {
     }
 
     private void nextWatch() {
-        after(CUT_POLL_MS, new Runnable() {
+        nextWatch(CUT_POLL_MS);
+    }
+
+    private void nextWatch(long ms) {
+        after(ms, new Runnable() {
             @Override
             public void run() {
                 watched();
@@ -293,16 +316,43 @@ final class Reconnect {
         });
     }
 
+    /** the cut phone needs nothing more from us, or gets nothing more: always with the reason */
+    private void drop(String why) {
+        host.log(words(why, cut.kind));
+        cut = null;
+    }
+
+    /** what a later look can't tell any more: the cut phone was away or its owner stopped it, was in a call, had its link down */
+    private void seen(Phone p, long now) {
+        if (p == null || !p.addr.equals(cut.addr)) {
+            left = true;
+        } else if (cut.kind == ANDROID_AUTO) {
+            if (!p.known || !p.wanted) left = true;   // the car's own next request may set it again
+            boolean call = p.calling || p.voice;
+            if (call || inCall) callAt = now;
+            inCall = call;
+            if (!p.linkUp) downAt = now;
+        }
+    }
+
     private void watched() {
         long now = host.now();
+        Phone p = host.phone();
+        boolean aa = cut.kind == ANDROID_AUTO, same = p != null && p.addr.equals(cut.addr);
+        seen(p, now);
+        if (same && aa && !(p.known && p.wanted)) {
+            drop("%s is turned off, or this phone is connected by hand: nothing by itself");
+            idle();
+            return;
+        }
         if (host.session()) {
-            if (endedAt >= 0 || now - cutAt >= CUT_MS) {   // up again by itself, or never ended
-                cut = null;
-                tries = 0;
-                idle();
-            } else {
+            if (endedAt < 0 && now - cutAt < CUT_MS) {
                 nextWatch();
+                return;
             }
+            drop(endedAt < 0 ? "%s goes on, " + CUT_MS / 1000 + " s after the hotspot moved: left alone" : "%s is up again by itself");
+            tries = 0;
+            idle();
             return;
         }
         if (endedAt < 0) {
@@ -310,43 +360,98 @@ final class Reconnect {
             host.log(words("%s", cut.kind) + " ended with the hotspot: it's started again once that is back");
         }
         if (!on) {   // hotspot(true) goes on from here, however much later
-            if (now - cutAt >= CUT_MS) idle();
-            else nextWatch();
+            if (now - cutAt >= CUT_MS) {
+                host.log("the hotspot stays off: waiting for it");
+                left = true;   // nobody looks from now on
+                idle();
+            } else {
+                nextWatch();
+            }
             return;
         }
+        long again = endedAt + CAR_AGAIN_MS;
+        if (aa && now >= again && again >= backAt) ownStart = true;
         long due = Math.max(backAt, endedAt) + SETTLE_MS;
-        if (cut.kind == ANDROID_AUTO && endedAt + CAR_AGAIN_MS >= backAt) due = endedAt + CAR_AGAIN_MS + CAR_START_MS;
+        if (aa && (ownStart || again >= backAt)) due = Math.max(due, again + CAR_START_MS);
         if (now < due) {
             nextWatch();
             return;
         }
-        Phone p = host.phone();
         if (p == null || p.kind == ANDROID_AUTO && !p.ready && !p.linkUp) {   // the phone may be on its way back
-            if (now - due < READY_MS) {
-                nextWatch();
-                return;
-            }
-            host.log("the hotspot is on again, but the phone's data link is down: left to the button");
-            idle();
-            cut = null;
-            if (p != null && p.known && p.wanted) failedQuietly(p.kind);
+            if (now - due < READY_MS) nextWatch();
+            else linkDown(p, now);
             return;
         }
-        if (p.starting) {
+        if (p.starting || same && aa && !p.ready && downAt >= 0 && now - downAt < LINK_MS) {   // or its link has only just come up
             nextWatch();
             return;
         }
         idle();
-        if (p.kind == ANDROID_AUTO && p.ready && !readyThen) {
-            host.log("the phone asked for Android Auto again by itself: left alone");
-            cut = null;
+        if (!same) {
+            drop("another phone is connected now: no try for %s");
             return;
         }
-        if (host.hotspot() != ON || !p.addr.equals(cut.addr) || !(p.kind == CARPLAY ? lost(p) : p.known && p.wanted)) {
-            cut = null;
+        if (aa && p.ready && !readyThen) {
+            drop("the phone asked for %s again by itself: left alone");
+            return;
+        }
+        if (host.hotspot() != ON) {
+            drop("the hotspot isn't on any more: no try for %s");
+            return;
+        }
+        if (!aa && !lost(p)) {
+            drop("%s was asked for again with the hotspot on: left alone");
             return;
         }
         byItself(p);
+    }
+
+    /** the hotspot is on again, but the cut phone's data link isn't back: a new Bluetooth connection, or the button */
+    private void linkDown(Phone p, long now) {
+        String down = "the hotspot is on again, but the phone's data link is down";
+        if (left || p == null) {   // it connects by itself when it's back, and the car listens for it then
+            idle();
+            drop(down + ": it was away, its own connection comes first");
+            return;
+        }
+        if (cut.kind == ANDROID_AUTO && callAt >= 0 && now - callAt < LINK_MS) {
+            nextWatch(inCall ? LOOK_MS : CUT_POLL_MS);
+            return;
+        }
+        idle();
+        if (host.hotspot() != ON || host.homeWifi()) {
+            drop("the hotspot isn't on any more: no try for %s");
+            return;
+        }
+        if (now - relinksAt >= QUIET_MS) relinks = 0;
+        if (cutRelinked || relinks >= AUTO_TRIES) {
+            drop(down + ", and Bluetooth was connected again not long ago: left to the button");
+            failedQuietly(p.kind);
+            return;
+        }
+        if (!mayTry(p)) return;
+        host.log(down + ": Bluetooth again (" + tries + " of " + AUTO_TRIES + ")");
+        start(p, false);
+        until = askedAt + BLUETOOTH_MS + TRY_MS;
+        cutRelinked = true;
+        if (!connect(p, AA_RELINK)) {
+            refused(p);
+            return;
+        }
+        if (relinks++ == 0) relinksAt = now;
+        host.tell(words(RELINKING, kind));
+        nextLook();
+    }
+
+    /** the new Bluetooth connection wasn't made, nothing was touched: this try ends here, not after a wait for it */
+    private void refused(Phone p) {
+        host.log("Bluetooth stays as it is: this try ends");
+        boolean byHand = pressed;
+        idle();
+        cut = null;
+        if (host.session()) return;
+        if (byHand) host.tell(words(p.calling ? IN_CALL : FAILED_AUTO, kind));
+        else failedQuietly(kind);
     }
 
     private void settle(long ms) {
@@ -376,20 +481,26 @@ final class Reconnect {
     }
 
     private void byItself(Phone p) {
+        if (!mayTry(p)) return;
+        host.log("the hotspot is on and " + words("%s", p.kind) + " lost its try: once more (" + tries + " of " + AUTO_TRIES + ")");
+        begin(p, false);
+    }
+
+    /** one more of AUTO_TRIES for this phone, or none left */
+    private boolean mayTry(Phone p) {
         long now = host.now();
         if (!p.addr.equals(triesFor) || now - triesAt >= QUIET_MS) tries = 0;
         if (tries >= AUTO_TRIES) {
             host.log("the hotspot is on again, but " + tries + " tries for " + words("%s", p.kind) + " brought nothing: left to the button");
             cut = null;
             failedQuietly(p.kind);
-            return;
+            return false;
         }
         if (tries++ == 0) {
             triesFor = p.addr;
             triesAt = now;
         }
-        host.log("the hotspot is on and " + words("%s", p.kind) + " lost its try: once more (" + tries + " of " + AUTO_TRIES + ")");
-        begin(p, false);
+        return true;
     }
 
     /**
@@ -515,6 +626,15 @@ final class Reconnect {
 
     /** ask the phone, then look until it's there */
     private void begin(Phone p, boolean byHand) {
+        start(p, byHand);
+        if (!byHand && p.kind == ANDROID_AUTO && (stuck() || !p.ready)) ask(p, AA_FRESH);
+        else if (p.kind == ANDROID_AUTO && !p.ready) host.log("Android Auto: waiting for the phone's data link");
+        else if (p.kind == ANDROID_AUTO && byHand && stuck()) ask(p, AA_AGAIN);
+        else ask(p, way(p, pressed));
+        nextLook();
+    }
+
+    private void start(Phone p, boolean byHand) {
         state = TRYING;
         pressed = byHand;
         kind = p.kind;
@@ -523,11 +643,6 @@ final class Reconnect {
         relinked = false;
         askedAt = host.now();
         until = askedAt + TRY_MS;
-        if (!byHand && p.kind == ANDROID_AUTO && (stuck() || !p.ready)) ask(p, AA_FRESH);
-        else if (p.kind == ANDROID_AUTO && !p.ready) host.log("Android Auto: waiting for the phone's data link");
-        else if (p.kind == ANDROID_AUTO && byHand && stuck()) ask(p, AA_AGAIN);
-        else ask(p, way(p, pressed));
-        nextLook();
     }
 
     /** the car may still say "connecting" for a start that came to nothing without the hotspot */
@@ -543,12 +658,12 @@ final class Reconnect {
             host.log("CarPlay was asked for a moment ago: waiting for that first");
             return;
         }
-        connect(p, way);
+        if (!connect(p, way)) until = askedAt;   // nothing was asked: the next look ends this try
     }
 
-    private void connect(Phone p, int way) {
+    private boolean connect(Phone p, int way) {
         if (way == CP_RELINK || way == CP_DIAL || way == AA_RELINK) relinked = true;
-        host.connect(p, way);
+        return host.connect(p, way);
     }
 
     static int way(Phone p, boolean pressed) {
@@ -583,11 +698,13 @@ final class Reconnect {
             idle();
             return;
         }
+        if (cut != null) seen(p, now);
         if (now >= until) {
+            if (closed(p)) return;
             failed(p);
             return;
         }
-        if (pressed && !asked) {
+        if ((pressed || relinked && kind == ANDROID_AUTO) && !asked) {
             if (!link(p, now)) return;
         } else if (pressed && p != null && p.known && kind == CARPLAY && !p.starting && now - askedAt >= RELINK_MS && !(relinked && p.linkUp)) {
             // one new link; a link that's down is opened each time (it can close long after it was asked to)
@@ -597,11 +714,17 @@ final class Reconnect {
         nextLook();
     }
 
-    /** a press for an Android phone that isn't ready: its data link (p null: Bluetooth is connecting again); false: this try is over */
+    /** an Android phone that isn't ready, after a press or a new Bluetooth connection: its data link (p null: Bluetooth is connecting again); false: this try is over */
     private boolean link(Phone p, long now) {
         boolean known = p != null && p.known;
         if (known && p.ready) {
-            ask(p, AA_CONNECT);
+            if (pressed) {
+                ask(p, AA_CONNECT);
+            } else {   // as on any drive
+                host.log("Android Auto: the phone's data link is back, it asks for itself");
+                asked = true;
+                until = now + TRY_MS;
+            }
             return true;
         }
         if (now - askedAt < (relinked ? BLUETOOTH_MS : known ? LINK_MS : READY_MS)) return true;
@@ -613,8 +736,9 @@ final class Reconnect {
             host.log("Android Auto: the phone's data link is down: Bluetooth again");
             askedAt = now;
             until = now + BLUETOOTH_MS + TRY_MS;
-            connect(p, AA_RELINK);
-            return true;
+            if (connect(p, AA_RELINK)) return true;
+            refused(p);
+            return false;
         }
         host.log("Android Auto: the phone's data link stayed down");
         idle();
@@ -623,8 +747,20 @@ final class Reconnect {
             noLink = p.addr;
             noLinkAt = now;
         }
+        if (!pressed) {
+            relinkFailed();
+            if (p != null && !known) return false;   // turned off meanwhile
+        }
         host.tell(words(known && !relinked ? IN_CALL : NO_LINK, kind));
         return false;
+    }
+
+    /** our own try after a cut brought nothing, and the car has closed the data link over it: the same as a link that never came back */
+    private boolean closed(Phone p) {
+        if (cut == null || pressed || relinked || left || kind != ANDROID_AUTO || p == null || p.ready || p.linkUp) return false;
+        host.log("Android Auto didn't start in " + TRY_MS / 1000 + " s, and its data link is down now");
+        watch();
+        return true;
     }
 
     private void failed(Phone p) {
@@ -636,8 +772,15 @@ final class Reconnect {
             // the button has more to offer an Android phone: a new Bluetooth connection
             host.tell(words(kind == ANDROID_AUTO && !relinked ? FAILED_AUTO : FAILED, kind));
         } else if (p != null) {   // no phone: it left, nothing to say
+            if (relinked && kind == ANDROID_AUTO) relinkFailed();
             failedQuietly(kind);
         }
+    }
+
+    /** a new Bluetooth connection didn't help: none by itself for QUIET_MS */
+    private void relinkFailed() {
+        relinks = AUTO_TRIES;
+        relinksAt = host.now();
     }
 
     private void failedQuietly(int kind) {

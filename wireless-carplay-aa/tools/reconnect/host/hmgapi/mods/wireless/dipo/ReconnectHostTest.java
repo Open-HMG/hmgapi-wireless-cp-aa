@@ -6,11 +6,14 @@ import android.content.ContentResolver;
 import android.content.Context;
 import android.content.Intent;
 import android.content.IntentFilter;
+import android.media.AudioManager;
 import android.net.wifi.WifiManager;
 import android.os.Handler;
 import android.phoneprojection.PPManager;
 import android.phoneprojection.WLDeviceInfo;
 import android.provider.Settings;
+
+import com.hkmc.gpm.GpmManager;
 
 import java.io.File;
 import java.io.FileWriter;
@@ -45,6 +48,7 @@ public final class ReconnectHostTest {
         final Map<String, BroadcastReceiver> receivers = new HashMap<String, BroadcastReceiver>();
         final Map<String, String> permissions = new HashMap<String, String>();
         final WifiManager wifi = new WifiManager();
+        final AudioManager audio = new AudioManager();
         final ModContext mod = new ModContext();
         final BridgeAgainTest.Btcm btcm = new BridgeAgainTest.Btcm();
         PPManager pp = new PPManager();
@@ -59,6 +63,8 @@ public final class ReconnectHostTest {
             Bridge.sBtcm = null;
             Bridge.context = this;
             Notices.told.clear();
+            GpmManager.gone = false;
+            Dipo.logs.clear();
             Settings.System.values.clear();
             Settings.System.values.put("androidauto_information", 1);
             start = Handler.now;
@@ -71,7 +77,7 @@ public final class ReconnectHostTest {
 
         @Override
         public Object getSystemService(String name) {
-            return "wifi".equals(name) ? wifi : "phoneprojection".equals(name) ? pp : null;
+            return "wifi".equals(name) ? wifi : "audio".equals(name) ? audio : "phoneprojection".equals(name) ? pp : null;
         }
 
         public ContentResolver getContentResolver() {
@@ -102,6 +108,17 @@ public final class ReconnectHostTest {
         Car off() {
             hotspot(10, 2);
             hotspot(11, 2);
+            return this;
+        }
+
+        /** another channel or interface: off and on again within milliseconds */
+        Car moves() {
+            hotspot(10, 2);
+            hotspot(11, 2);
+            run(0.005);
+            hotspot(12, 2);
+            run(0.005);
+            hotspot(13, 2);
             return this;
         }
 
@@ -149,7 +166,9 @@ public final class ReconnectHostTest {
     public static void main(String[] a) throws Exception {
         ReconnectHost.HOME_WIFI = File.createTempFile("wifi", ".json");
         ReconnectHost.HOME_WIFI.deleteOnExit();
-        if (a.length > 0) {
+        if (a.length > 1) {
+            lacks(a[1]);
+        } else if (a.length > 0) {
             Car c = new Car(PIXEL, true);
             homeWifi("up");
             eq("an HMG-API without takeForProjection: text only", TO + "The car is using your home Wi-Fi, so Android Auto can't connect now."
@@ -160,6 +179,7 @@ public final class ReconnectHostTest {
             iphone();
             android();
             hotspotMoves();
+            movesTwice();
             popupAndPress();
         }
         System.out.println(oks + " ok, " + (fail == 0 ? "0 failed" : "FAILED"));
@@ -359,12 +379,11 @@ public final class ReconnectHostTest {
         eq("11:46:23, the hotspot is back in time for the car's own start: that one gets its time", "[] " + TO + TRYING, c.pp.calls + " " + c.popup());
         // 11:47:11: the car gives up after 45 s, closes the data link and doesn't listen for another
         c.btcm.link = false;
-        c.run(100);
-        eq("11:47:11, it gave up and closed the link: a notice, nothing else by itself",
-                "[] [] [Android Auto didn't start. To try again, tap Phone Projection on the home screen.]", c.pp.calls + " " + c.btcm.bluetooth + " " + Notices.told);
+        c.run(15);
+        eq("11:47:11, it gave up and closed the link: nothing at once", "[] [] []", c.pp.calls + " " + c.btcm.bluetooth + " " + Notices.told);
 
-        // 11:48:22-11:48:35: the popup
-        eq("11:48:22, the popup: what a press does, and the button", TO + LOST + AGAIN, c.popup());
+        // the popup, as at 11:48:22-11:48:35, before anything happens by itself
+        eq("the popup then: what a press does, and the button", TO + LOST + AGAIN, c.popup());
         c.press().run(9);
         eq("...a press: the phone may still open its link itself", "[]", c.btcm.bluetooth.toString());
         c.run(3);
@@ -377,8 +396,23 @@ public final class ReconnectHostTest {
         eq("...the link is back: asked for", "[connect AA:01 null]", c.pp.calls.toString());
         c.pp.projecting = PIXEL;
         c.run(100);
-        eq("...it's up: the car's own popup, no more words", TO + "null 2 2", c.popup() + " " + Notices.told.size() + " " + c.btcm.bluetooth.size());
+        eq("...it's up: the car's own popup, no more words", TO + "null 1 2", c.popup() + " " + Notices.told.size() + " " + c.btcm.bluetooth.size());
         none(c);
+
+        // nobody presses: the same, by itself
+        c = gaveUp().run(17);
+        eq("it gave up, nobody presses: the phone gets 20 s to open its link itself", "[]", c.btcm.bluetooth.toString());
+        c.run(13);
+        eq("...then Bluetooth, once, and why the music stops", BLUETOOTH + " [Android Auto lost its link to your phone. Connecting Bluetooth again, music stops for a moment.]",
+                c.btcm.bluetooth + " " + Notices.told);
+        c.btcm.link = c.pp.ready = true;
+        c.run(6);
+        eq("...the phone asks for itself then: not asked as well", "[]", c.pp.calls.toString());
+        c.pp.projecting = PIXEL;
+        c.run(1000);
+        eq("...it's up: nothing more", "2 1", c.btcm.bluetooth.size() + " " + Notices.told.size());
+        none(c);
+        calls();
 
         // the same popup with the data link up, as between 11:42:36 and 11:43:35
         c = new Car(PIXEL, true);
@@ -470,6 +504,170 @@ public final class ReconnectHostTest {
         eq("the session goes on through it all: not touched", "[] []", c.pp.calls + " " + Notices.told);
         none(c);
         homeWifi("waiting");
+    }
+
+    /** the car's own new start brought nothing: it has just closed the data link and doesn't listen for another */
+    static Car gaveUp() {
+        Car c = running().off().run(2.8);
+        c.pp.projecting = "";
+        c.run(1.1).on().run(47);
+        c.btcm.link = false;
+        return c;
+    }
+
+    static void call(Car c, int status, int hold) {
+        c.receivers.get(CALL).onReceive(c, new Intent(CALL).putExtra("STATUS", status).putExtra("HOLD", hold));
+    }
+
+    static void holding(Car c, int on) {
+        c.receivers.get(HOLD).onReceive(c, new Intent(HOLD).putExtra("HOLDING", on));
+    }
+
+    /** no Bluetooth by itself in a call, whatever kind, and a held one isn't forgotten */
+    static void calls() {
+        Car c = gaveUp();
+        call(c, 1, 0);
+        c.run(60);
+        call(c, 2, 0);
+        c.run(600);
+        eq("a call comes in and goes on: Bluetooth stays", "[]", c.btcm.bluetooth.toString());
+        call(c, 0, 0);
+        c.run(9);
+        eq("...it's over: not at once", "[]", c.btcm.bluetooth.toString());
+        c.run(10);
+        eq("...but soon", "disconnect AA:01", c.btcm.bluetooth.get(0));
+
+        // three-way: one is on hold, the word on the other one says HOLD 0
+        c = gaveUp();
+        call(c, 2, 0);
+        holding(c, 1);
+        call(c, 2, 0);
+        call(c, 0, 0);
+        c.run(300);
+        eq("three-way, one ends, the other is still on hold: Bluetooth stays", "[]", c.btcm.bluetooth.toString());
+        c.press().run(60);
+        eq("...for a press too", "[]", c.btcm.bluetooth.toString());
+        c = gaveUp();
+        call(c, 0, 1);
+        call(c, 2, 0);
+        call(c, 0, 0);
+        c.run(300);
+        eq("...the same when only a call's own word told of the hold", "[]", c.btcm.bluetooth.toString());
+        holding(c, 0);
+        c.run(20);
+        eq("...it's over: Bluetooth", "disconnect AA:01", c.btcm.bluetooth.get(0));
+        c = gaveUp();
+        c.audio.sco = true;
+        c.run(300);
+        eq("a call from before we listened, known by its sound only: Bluetooth stays", "[]", c.btcm.bluetooth.toString());
+
+        // it begins just as Bluetooth is to be disconnected
+        c = new Car(PIXEL, true);
+        c.on().press().run(9);
+        final Car k = c;
+        c.btcm.asked = new Runnable() {
+            public void run() {
+                call(k, 1, 0);
+            }
+        };
+        c.run(3);
+        eq("a call that begins while the phone is looked at: not touched", "[]", c.btcm.bluetooth.toString());
+        none(c);
+
+        // a new connection is under way already, and a press asks for another
+        c = gaveUp();
+        c.btcm.takes = 100000;
+        while (c.btcm.bluetooth.isEmpty()) c.run(0.5);
+        eq("(Bluetooth is slow to disconnect)", "[disconnect AA:01]", c.btcm.bluetooth.toString());
+        c.moves().press().run(12);
+        String log = c.mod.logs.toString();
+        check("a press while Bluetooth is disconnecting already: refused, and the log doesn't say it disconnects again",
+                log.contains("Bluetooth isn't disconnected: it's doing that already") && log.indexOf("Bluetooth disconnects") == log.lastIndexOf("Bluetooth disconnects"));
+        eq("...the try is over at once, with its notice", "Android Auto didn't start. To try again, tap Phone Projection on the home screen.", Notices.told.get(Notices.told.size() - 1));
+        check("...the button is still there", c.popup().endsWith("[Reconnect]"));
+        none(c);
+    }
+
+    static final String BLUETOOTH = "[disconnect AA:01, connect AA:01]";
+
+    /**
+     * A US EV6 (firmware 260903, HMG-API's ap2 mode): the hotspot went from channel 36 to 6 and back
+     * under Android Auto. The data link closed, the car stopped listening for it, and only Bluetooth
+     * off and on helped. "stays": the car goes on saying that the phone projects.
+     */
+    static void movesTwice() throws Exception {
+        homeWifi("up", ", \"beside\": true");
+        for (boolean stays : new boolean[] { false, true }) {
+            String when = stays ? "36 to 6 to 36, the session flag stays: " : "36 to 6 to 36: ";
+            Car c = running().moves().run(1);
+            c.btcm.link = false;   // closed, and the car doesn't listen for another
+            c.moves().run(1.8);
+            if (stays) GpmManager.gone = true;
+            else c.pp.projecting = "";
+            c.run(48);
+            eq(when + "the car's own new start comes first", "[] []", c.pp.calls + " " + c.btcm.bluetooth);
+            c.run(60);
+            eq(when + "...then Bluetooth once more, by itself", BLUETOOTH, c.btcm.bluetooth.toString());
+            check(when + "...the log says why", c.mod.logs.toString().contains("the phone's data link is down: Bluetooth again (1 of 3)")
+                    && Dipo.logs.toString().contains("taken as ended") == stays);
+            c.btcm.link = c.pp.ready = true;   // the car listens again, the phone has called
+            c.run(5);
+            c.pp.projecting = PIXEL;
+            GpmManager.gone = false;
+            c.run(600);
+            eq(when + "...it's up: once was enough", BLUETOOTH, c.btcm.bluetooth.toString());
+            none(c);
+        }
+
+        // the car says the phone projects; the Android Auto app is asked whether that is so
+        Car c = running().moves().run(1);
+        c.btcm.link = false;
+        c.run(600);
+        eq("a session that goes on with its data link down: not touched", "[] [] []", c.pp.calls + " " + c.btcm.bluetooth + " " + Notices.told);
+        check("...the log says so", c.mod.logs.toString().contains("goes on"));
+        c = running().moves().run(1);
+        c.btcm.link = false;
+        int moments = 0;
+        for (int k = 0; k < 20; k++) {   // it says no now and then, never for long
+            GpmManager.gone = true;
+            c.run(15);
+            if (!(TO + "null").equals(c.popup())) moments++;
+            GpmManager.gone = false;
+            c.run(1);
+        }
+        eq("...nor when the app only says so for a moment: it still counts as projecting", "[] 0", c.btcm.bluetooth + " " + moments);
+        c = new Car(PIXEL, true);
+        GpmManager.gone = true;   // a build whose app never says yes
+        c.btcm.link = c.pp.ready = true;
+        c.on().run(3);
+        c.pp.projecting = PIXEL;
+        c.run(60);
+        c.pp.ready = c.btcm.link = false;
+        c.moves().run(600);
+        eq("...nor on a build where its word was never yes", "[] []", c.pp.calls + " " + c.btcm.bluetooth);
+        c.press().run(60);
+        eq("......and a press changes nothing there", "[]", c.btcm.bluetooth.toString());
+        none(c);
+        homeWifi("waiting");
+    }
+
+    /** PPManager without this call (test.sh renames it): a start that takes two calls makes both or neither */
+    static void lacks(String call) throws Exception {
+        final PPManager pp = new PPManager();
+        final WLDeviceInfo pixel = new WLDeviceInfo(PIXEL);
+        PhoneProjection p = new PhoneProjection(new Context() {
+            @Override
+            public Object getSystemService(String name) { return pp; }
+        });
+        boolean status = call.contains("ConnectStatus"), ready = call.contains("ReadyStatus");
+        boolean fresh = p.fresh(pixel);
+        eq("no " + call + ": from the start", status || ready ? "false []" : "true [" + FRESH + "]", fresh + " " + pp.calls);
+        pp.calls.clear();
+        boolean again = p.connectAgain(pixel, PIXEL);
+        eq("...not connected, then connect", ready ? "true [status AA:01 4, connect AA:01 null]" : "false []", again + " " + pp.calls);
+        p.fresh(pixel);
+        p.connectAgain(pixel, PIXEL);
+        eq("...said once", 1, Dipo.errors.size());
     }
 
     static void popupAndPress() throws Exception {

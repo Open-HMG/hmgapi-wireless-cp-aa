@@ -36,6 +36,8 @@ public final class BridgeAgainTest {
         /** Bluetooth itself, "disconnect" and "connect"; how long each takes */
         final java.util.List<String> bluetooth = new java.util.ArrayList<String>();
         long takes = 3000;
+        /** something that happens while the car is asked for its phone */
+        Runnable asked;
 
         @Override
         public boolean IbtcmDisconnect(String a) {
@@ -67,6 +69,7 @@ public final class BridgeAgainTest {
 
         @Override
         public BluetoothDevice IbtcmGetHfpConnectedDevice() {
+            if (asked != null) asked.run();
             return phone;
         }
 

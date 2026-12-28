@@ -23,6 +23,13 @@ javac --release 8 -Xlint:-options -nowarn -d "$CP/host" $(find stubs bridge host
 java -cp "$CP/host" hmgapi.mods.wireless.dipo.ReconnectHostTest
 javac --release 8 -Xlint:-options -nowarn -cp "$CP/host" -d "$CP/old" old/hmgapi/hook/Wifi.java
 java -cp "$CP/old:$CP/host" hmgapi.mods.wireless.dipo.ReconnectHostTest old
+# on a build whose Phone Projection manager lacks a call
+for call in requestWLDeviceConnectStatusUpdate requestWLDeviceReadyStatusUpdate sendConnectPPFromBT; do
+    mkdir -p "$CP/lacks/src"
+    sed "s/ $call(/ lacking(/" host/android/phoneprojection/PPManager.java > "$CP/lacks/src/PPManager.java"
+    javac --release 8 -Xlint:-options -nowarn -cp "$CP/host" -d "$CP/lacks" "$CP/lacks/src/PPManager.java"
+    java -cp "$CP/lacks:$CP/host" hmgapi.mods.wireless.dipo.ReconnectHostTest lacks "$call"
+done
 # the popup's part, with a stand-in for the car's dialog
 javac --release 8 -Xlint:-options -nowarn -d "$CP/popup" $(find popup -name '*.java') ../../src/hmgapi/mods/wireless/popup/ReconnectPopup.java
 java -cp "$CP/popup" hmgapi.mods.wireless.popup.PopupTest
