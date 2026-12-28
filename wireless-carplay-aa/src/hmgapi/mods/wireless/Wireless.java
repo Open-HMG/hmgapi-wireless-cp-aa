@@ -38,7 +38,8 @@ import hmgapi.hook.Points;
  *
  * Reconnect (setting "reconnect"): the same popup says why Android Auto or CarPlay isn't running
  * and has a Reconnect button (popup/ReconnectPopup); the work is done in DiPO, for both phones
- * (dipo/Reconnect's header).
+ * (dipo/Reconnect's header). In the Android Auto app the same setting keeps the hotspot's address
+ * up to date when it has changed (HotspotAddress).
  *
  * USB drives (setting "usb_drives"): the Android Auto app (HKMC_GPM) starts a wired
  * session for every USB_DEVICE_ATTACHED, so a USB drive (install stick, music) leaves
@@ -85,6 +86,7 @@ public final class Wireless extends ModEntry {
     public void appLoaded(final ModContext mod, LoadedApp app) {
         if (IAP2.equals(app.packageName)) iap2(mod, app);
         if (GPM.equals(app.packageName) && mod.settingBoolean("usb_drives", true)) usbDrives(mod, app);
+        if (GPM.equals(app.packageName) && mod.settingBoolean("reconnect", true)) hotspotAddress(mod, app);
         if (BTSETTINGS.equals(app.packageName) && mod.settingBoolean("menu", true)) phoneProjectionMenu(mod, app);
         if (SYSTEM_POPUP.equals(app.packageName) && mod.settingBoolean("menu", true)) popupSettings(mod, app);
         if (SYSTEM_POPUP.equals(app.packageName) && mod.settingBoolean("reconnect", true)) popupReconnect(mod, app);
@@ -188,6 +190,15 @@ public final class Wireless extends ModEntry {
         Points.call(cl, "iap2.service.set_device_serial", svc, (Object) null);
         Points.call(cl, "iap2.service.receive_disconnect", svc, c);
         mod.log("bridge: Bluetooth iAP2 session stopped, component " + c + " (" + why + ")");
+    }
+
+    /** the hotspot's address for the phone, looked up again when it has changed: a receiver only, no hook */
+    private void hotspotAddress(ModContext mod, LoadedApp app) {
+        try {
+            HotspotAddress.start(mod, app);
+        } catch (Throwable t) {
+            mod.error("the hotspot's address for Android Auto", t);
+        }
     }
 
     private void usbDrives(final ModContext mod, LoadedApp app) {

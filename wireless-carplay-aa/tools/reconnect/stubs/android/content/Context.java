@@ -7,7 +7,7 @@ import java.util.List;
 
 /** "<seconds>:<last word of the action>" for each broadcast */
 public class Context {
-    public static final String WIFI_SERVICE = "wifi";
+    public static final String WIFI_SERVICE = "wifi", AUDIO_SERVICE = "audio";
     public final List<String> sent = new ArrayList<String>();
     public Intent last;
     public long start = Handler.now;

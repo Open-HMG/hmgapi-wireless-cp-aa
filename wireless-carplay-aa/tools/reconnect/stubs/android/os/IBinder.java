@@ -1,3 +1,5 @@
 package android.os;
 
-public interface IBinder {}
+public interface IBinder {
+    boolean pingBinder();
+}

@@ -98,8 +98,16 @@ Open the mod in HMG-API to change its settings. Tap **Save settings** before
   because the car went over to your home Wi-Fi. Tap **Phone Projection** on the home screen:
   the car's popup says what is wrong and has a **Reconnect** button. Switching back from home
   Wi-Fi needs an HMG-API version that can do it; without it the popup says to wait until the
-  car leaves home Wi-Fi. The mod also tries once by itself each time the car's hotspot starts
-  late; after three such tries in an hour that bring nothing, it leaves it to the button.
+  car leaves home Wi-Fi. If the car lost its link to an Android phone, the button disconnects
+  and connects Bluetooth again; it isn't offered during a call. The mod also tries once by
+  itself each time the car's hotspot starts late, or goes off and on while your phone is
+  projecting; after three such tries in an hour that bring nothing, it leaves it to the button.
+  If the hotspot's restart cut Android Auto off and the phone's link doesn't come back, it
+  connects Bluetooth again by itself, about a minute later and once: a notice says so, and
+  music and spoken directions stop for a moment. It waits for a call to end first, does this
+  three times an hour at most, and never for a phone you disconnected or that left.
+  When the hotspot comes back with another address, as with HMG-API's second hotspot, Android
+  Auto uses the new one: you don't have to remove and add your phone again.
 
 ## Troubleshooting
 
@@ -110,6 +118,10 @@ Open the mod in HMG-API to change its settings. Tap **Save settings** before
   [Android Auto setup notes](docs/ioniq6-can-260206.md)
 - **It connected before, but not now.** Tap **Phone Projection** on the home screen, then
   **Reconnect**. If that doesn't help, turn Bluetooth off and on again on the phone.
+- **The popup says to enable an option, with Settings and Close.** After a reset or an update
+  the car shows this until Phone Projection's settings were set once, even though it's on. If
+  your phone is connected by Bluetooth, **Reconnect** is there too. If you turned projection
+  off yourself, the popup stays as the car made it.
 - **HMG-API says the hook map is missing.** Send a Car Report to
   [HMG-API](https://github.com/Open-HMG/HMG-API/issues/new/choose).
 - **Need more help?** Use **Add my car** if the car or firmware is missing from

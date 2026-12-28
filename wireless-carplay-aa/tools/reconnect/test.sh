@@ -4,7 +4,8 @@
 # sentence of the popup); the CarPlay bridge's half of it, the real dipo/Bridge.again with
 # Android stand-ins and a fake Bluetooth manager; all of DiPO's part together (ReconnectHost,
 # PhoneProjection, Reconnect and Bridge) on a made-up car; then the popup's part,
-# popup/ReconnectPopup. No manufacturer files.
+# popup/ReconnectPopup; and HotspotAddress, the address the Android Auto app gives the phone. No
+# manufacturer files.
 set -e
 cd "$(dirname "$0")"
 CP=$(mktemp -d); trap 'rm -rf "$CP"' EXIT
@@ -22,6 +23,17 @@ javac --release 8 -Xlint:-options -nowarn -d "$CP/host" $(find stubs bridge host
 java -cp "$CP/host" hmgapi.mods.wireless.dipo.ReconnectHostTest
 javac --release 8 -Xlint:-options -nowarn -cp "$CP/host" -d "$CP/old" old/hmgapi/hook/Wifi.java
 java -cp "$CP/old:$CP/host" hmgapi.mods.wireless.dipo.ReconnectHostTest old
+# on a build whose Phone Projection manager lacks a call
+for call in requestWLDeviceConnectStatusUpdate requestWLDeviceReadyStatusUpdate sendConnectPPFromBT; do
+    mkdir -p "$CP/lacks/src"
+    sed "s/ $call(/ lacking(/" host/android/phoneprojection/PPManager.java > "$CP/lacks/src/PPManager.java"
+    javac --release 8 -Xlint:-options -nowarn -cp "$CP/host" -d "$CP/lacks" "$CP/lacks/src/PPManager.java"
+    java -cp "$CP/lacks:$CP/host" hmgapi.mods.wireless.dipo.ReconnectHostTest lacks "$call"
+done
 # the popup's part, with a stand-in for the car's dialog
 javac --release 8 -Xlint:-options -nowarn -d "$CP/popup" $(find popup -name '*.java') ../../src/hmgapi/mods/wireless/popup/ReconnectPopup.java
 java -cp "$CP/popup" hmgapi.mods.wireless.popup.PopupTest
+# the hotspot's address in the Android Auto app
+javac --release 8 -Xlint:-options -nowarn -d "$CP/address" $(find address -name '*.java') $(find stubs -name '*.java' ! -path '*/hmgapi/*') \
+    host/hmgapi/hook/LoadedApp.java host/android/net/wifi/WifiManager.java ../../src/hmgapi/mods/wireless/HotspotAddress.java
+java -cp "$CP/address" hmgapi.mods.wireless.HotspotAddressTest

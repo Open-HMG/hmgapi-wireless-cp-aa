@@ -33,6 +33,34 @@ public final class BridgeAgainTest {
         /** how long the data link takes to close */
         long closing = 1000;
         int opened, closed;
+        /** Bluetooth itself, "disconnect" and "connect"; how long each takes */
+        final java.util.List<String> bluetooth = new java.util.ArrayList<String>();
+        long takes = 3000;
+        /** something that happens while the car is asked for its phone */
+        Runnable asked;
+
+        @Override
+        public boolean IbtcmDisconnect(String a) {
+            bluetooth.add("disconnect " + a);
+            later.postDelayed(new Runnable() {
+                public void run() {
+                    phone = null;
+                    link = false;
+                }
+            }, takes);
+            return false;   // the car's own says so whatever came of it
+        }
+
+        @Override
+        public boolean IbtcmConnect(final String a) {
+            bluetooth.add("connect " + a);
+            later.postDelayed(new Runnable() {
+                public void run() {
+                    phone = new BluetoothDevice(a);
+                }
+            }, takes);
+            return true;
+        }
 
         @Override
         public void registerHfDeviceStatusListener(HfDeviceStatusListener l) {
@@ -41,6 +69,7 @@ public final class BridgeAgainTest {
 
         @Override
         public BluetoothDevice IbtcmGetHfpConnectedDevice() {
+            if (asked != null) asked.run();
             return phone;
         }
 

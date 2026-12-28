@@ -11,6 +11,7 @@ import android.content.IntentFilter;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
+import android.provider.Settings;
 import android.view.View;
 import android.widget.Button;
 import android.widget.TextView;
@@ -23,14 +24,21 @@ import hmgapi.hook.ModContext;
 /**
  * The car's "connect a phone" popup (the home screen's Phone Projection tile, nothing
  * connected), in its own app: when the owner's phone is on Bluetooth but Android Auto or CarPlay
- * isn't running, it says so and has a Reconnect button next to its OK.
+ * isn't running, it says so and has a Reconnect button next to the car's own.
  *
  * Only the words and the button are here. What to show comes from the mod's part in DiPO
  * (dipo.ReconnectHost: this app may not touch the hotspot), asked for while the popup is up:
  * again every AGAIN_MS, since things change and the car builds its dialog again when day turns to
  * night. No answer, or a dialog that isn't as expected: the car's own popup, unchanged. The
- * dialog stays the car's, so everything that closes it still does. The popup's other form, with
- * two buttons (projection is off in the owner's settings), is left alone.
+ * dialog stays the car's, so everything that closes it still does.
+ *
+ * The popup has two forms. With projection on in the owner's settings there is one button, OK, and
+ * Reconnect takes the free second place. The other one ("Enable the option to be used", Settings
+ * and Close) is for projection being off. But the car also shows it when those settings were never
+ * written, as after a wipe or a firmware update: it reads a missing one as off, while Phone
+ * Projection itself takes it for on. There Reconnect goes between the car's two buttons, in the
+ * dialog's free third place. With a setting that is there and off, the popup is left alone. The
+ * settings are only read.
  */
 public final class ReconnectPopup {
     /** the same words in dipo.ReconnectHost (an app part can't refer to another part's classes) */
@@ -40,6 +48,8 @@ public final class ReconnectPopup {
     /** answers only from an app that holds this, as DiPO does */
     private static final String FROM_DIPO = "android.permission.BLUETOOTH_PRIVILEGED";
     private static final String LABEL = "Reconnect";
+    /** the owner's two switches; "_dr1" and "_dr2" for the driver profiles */
+    private static final String[] SWITCHES = { "phoneprojection_setting_enable_usb_cable", "phoneprojection_setting_enable_wireless" };
     private static final long SOON_MS = 500, AGAIN_MS = 2000;
 
     private final ModContext mod;
@@ -49,6 +59,8 @@ public final class ReconnectPopup {
     /** the dialog we changed, and the car's own sentence in it */
     private AlertDialog ours;
     private CharSequence stock;
+    /** where Reconnect goes in it */
+    private int place;
     private boolean logged;
 
     private final Runnable again = new Runnable() {
@@ -152,24 +164,33 @@ public final class ReconnectPopup {
     private void show(String text, boolean button) throws Exception {
         AlertDialog d = dialog(popup);
         if (d == null || !d.isShowing()) return;
-        Button ok = d.getButton(DialogInterface.BUTTON_NEGATIVE), extra = d.getButton(DialogInterface.BUTTON_POSITIVE);
+        Button ok = d.getButton(DialogInterface.BUTTON_NEGATIVE), second = d.getButton(DialogInterface.BUTTON_POSITIVE),
+                third = d.getButton(DialogInterface.BUTTON_NEUTRAL);
         TextView message = (TextView) d.findViewById(android.R.id.message);
-        if (ok == null || extra == null || message == null) {
+        if (ok == null || second == null || message == null) {
             once("the car's popup isn't as expected, it stays as it is", null);
             return;
         }
         if (d != ours) {
-            // the one-button form only: its OK is the negative button
-            if (text == null || ok.getVisibility() != View.VISIBLE || extra.getVisibility() == View.VISIBLE) return;
+            // the one-button form's OK is the negative button
+            if (text == null || ok.getVisibility() != View.VISIBLE || third != null && third.getVisibility() == View.VISIBLE) return;
+            boolean two = second.getVisibility() == View.VISIBLE;
+            if (two && !neverSet()) return;
+            if (two && third == null) {   // only that form needs the third place
+                once("the car's two-button popup has no place for a third, it stays as it is", null);
+                return;
+            }
+            place = two ? DialogInterface.BUTTON_NEUTRAL : DialogInterface.BUTTON_POSITIVE;
             ours = d;
             stock = message.getText();
         }
         CharSequence want = text == null ? stock : text;
         if (!want.toString().contentEquals(message.getText())) d.setMessage(want);
+        Button extra = place == DialogInterface.BUTTON_NEUTRAL ? third : second;
         boolean has = extra.getVisibility() == View.VISIBLE;
         if (button == has) return;
         if (button) {
-            d.setButton(DialogInterface.BUTTON_POSITIVE, LABEL, new DialogInterface.OnClickListener() {
+            d.setButton(place, LABEL, new DialogInterface.OnClickListener() {
                 private boolean sent;
 
                 @Override
@@ -182,10 +203,32 @@ public final class ReconnectPopup {
             extra.setText(LABEL);
         }
         extra.setVisibility(button ? View.VISIBLE : View.GONE);
-        // the gap the car's two-button form has between them
-        int id = popup.getResources().getIdentifier("button1RightSpacer", "id", "android");
+        // the gap the car's dialog has after that button when it isn't the only one
+        int id = popup.getResources().getIdentifier(place == DialogInterface.BUTTON_NEUTRAL ? "button3RightSpacer" : "button1RightSpacer", "id", "android");
         View gap = id == 0 ? null : d.findViewById(id);
         if (gap != null) gap.setVisibility(button ? View.VISIBLE : View.GONE);
+    }
+
+    /** a switch of this driver's is missing (or -1, the car's own "not set"), and none is off: that's why the car shows its two-button form */
+    private boolean neverSet() {
+        int user;
+        try {
+            user = (Integer) ModContext.class.getMethod("profile").invoke(mod);   // not in every HMG-API
+        } catch (Throwable t) {
+            user = -1;
+        }
+        // the car hasn't said which driver (yet): any driver's "off" counts
+        String[] profiles = user == 1 ? new String[] { "_dr1" } : user == 2 ? new String[] { "_dr2" }
+                : user == -1 ? new String[] { "", "_dr1", "_dr2" } : new String[] { "" };
+        boolean missing = false;
+        for (String profile : profiles) {
+            for (String s : SWITCHES) {
+                String v = Settings.System.getString(popup.getContentResolver(), s + profile);
+                if (v == null || "-1".equals(v.trim())) missing = true;
+                else if (!"1".equals(v.trim())) return false;
+            }
+        }
+        return missing;
     }
 
     /** the activity's one field of type AlertDialog, whatever its name in this build */
