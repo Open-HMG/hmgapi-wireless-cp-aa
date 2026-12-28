@@ -406,6 +406,9 @@ final class ReconnectHost implements Reconnect.Host {
                 case Reconnect.AA_FRESH:
                     projection.fresh(projection.info(p.addr, user()));
                     break;
+                case Reconnect.AA_AGAIN:
+                    projection.connectAgain(projection.info(p.addr, user()), p.addr);
+                    break;
                 case Reconnect.AA_RELINK:
                     relink(p.addr);
                     log("Bluetooth disconnects and connects again for " + p.addr);
@@ -413,7 +416,7 @@ final class ReconnectHost implements Reconnect.Host {
                 default:   // the bridge looks at the data link itself: down is dialled either way
                     Bridge.again(p.addr, way == Reconnect.CP_RELINK);
             }
-            log(p.kind == Reconnect.ANDROID_AUTO ? "asked Phone Projection for " + p.addr + (way == Reconnect.AA_CONNECT ? " (connect)" : way == Reconnect.AA_FRESH ? " (from the start)" : " (ready again)")
+            log(p.kind == Reconnect.ANDROID_AUTO ? "asked Phone Projection for " + p.addr + (way == Reconnect.AA_CONNECT ? " (connect)" : way == Reconnect.AA_AGAIN ? " (not connected, then connect)" : way == Reconnect.AA_FRESH ? " (from the start)" : " (ready again)")
                     : "asked the CarPlay bridge for " + p.addr);
         } catch (Throwable t) {
             mod.error("reconnect: asking for " + p.addr, t instanceof InvocationTargetException ? t.getCause() : t);

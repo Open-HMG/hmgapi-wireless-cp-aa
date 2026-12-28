@@ -7,6 +7,8 @@ import java.util.List;
 public class PPManager {
     public WLDeviceInfo info;
     public boolean ready;
+    /** the car says "connecting": it ignores a connect and a ready until it hears "not connected" */
+    public boolean connecting;
     public String projecting = "";
     /** the driver profile last asked with */
     public int user = -1;
@@ -18,8 +20,14 @@ public class PPManager {
     }
 
     public boolean isWLDeviceReadyState(String address, String serial) { return ready && info.address.equals(address); }
-    public void requestWLDeviceConnectStatusUpdate(WLDeviceInfo i, int status) { calls.add("status " + i.address + " " + status); }
-    public void requestWLDeviceReadyStatusUpdate(WLDeviceInfo i, int status) { calls.add("ready " + i.address + " " + status); }
-    public void sendConnectPPFromBT(String address, String serial) { calls.add("connect " + address + " " + serial); }
+    public void requestWLDeviceConnectStatusUpdate(WLDeviceInfo i, int status) {
+        if (status == 4) connecting = false;
+        calls.add("status " + i.address + " " + status);
+    }
+
+    private String ignored() { return connecting ? "ignored: " : ""; }
+
+    public void requestWLDeviceReadyStatusUpdate(WLDeviceInfo i, int status) { calls.add(ignored() + "ready " + i.address + " " + status); }
+    public void sendConnectPPFromBT(String address, String serial) { calls.add(ignored() + "connect " + address + " " + serial); }
     public String getAAConnectedBTAddress() { return projecting; }
 }

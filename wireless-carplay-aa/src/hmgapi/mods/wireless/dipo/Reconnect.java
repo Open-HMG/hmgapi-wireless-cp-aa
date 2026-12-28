@@ -23,6 +23,10 @@ package hmgapi.mods.wireless.dipo;
  *    back while the old session wasn't over. So the try is AA_FRESH, not AA_READY.
  * A session that goes on through all this is never touched.
  *
+ * A start that loses its hotspot before there is a session hangs the same way, until the car gives
+ * it up. While it can (stuck), a try is AA_FRESH and a press AA_AGAIN: both say "not connected"
+ * first. Not for a phone that got ready with the hotspot on: that one is starting by itself.
+ *
  * By hand: the car's "connect a phone" popup (the home screen's Phone Projection tile with
  * nothing connected) says what is going on and has a Reconnect button (popup.ReconnectPopup).
  * A press starts the hotspot first when it's off. When home Wi-Fi has the radio, a press takes
@@ -60,6 +64,8 @@ final class Reconnect {
     static final int AA_READY = 1, AA_CONNECT = 2;
     /** connect(): Android Auto from the start, over a data link that is up; the phone's Bluetooth connection again */
     static final int AA_FRESH = 6, AA_RELINK = 7;
+    /** connect(): AA_CONNECT for a car that may still say "connecting" for a start that lost its hotspot, and ignores a plain one */
+    static final int AA_AGAIN = 8;
     /** connect(): the bridge's detach and attach; a new data link; open the data link, which is down */
     static final int CP_ATTACH = 3, CP_RELINK = 4, CP_DIAL = 5;
 
@@ -203,6 +209,8 @@ final class Reconnect {
     private Phone cut;
     /** when that session was seen to have ended (-1: not yet), when the hotspot came back, since when we watch */
     private long endedAt, backAt, cutAt;
+    /** a start for an Android phone that the hotspot went off under may hang until then */
+    private long stuckUntil;
     /** the Android phone was ready when the hotspot came back: one that got ready since then asked with the hotspot on */
     private boolean readyThen;
     /** the Android phone a new Bluetooth connection didn't help, and when */
@@ -236,12 +244,12 @@ final class Reconnect {
             if (endedAt >= 0) cut = null;   // it projects again: an old story
         }
         if (up) {
+            Phone p = host.phone();
+            readyThen = p != null && p.ready;
             if (state != IDLE && state != CUT) return;   // a press is waiting for it
             backAt = host.now();
             // an Android phone whose data link comes up only now asks for itself, as on any drive
             if (cut != null && cut.kind == ANDROID_AUTO && !live && !host.linked(cut.addr)) cut = null;
-            Phone p = host.phone();
-            readyThen = p != null && p.ready;
             if (cut != null) {
                 watch();
                 return;
@@ -250,6 +258,8 @@ final class Reconnect {
             settle(SETTLE_MS);
             return;
         }
+        Phone here = live ? null : host.phone();
+        if (here != null && here.kind == ANDROID_AUTO && here.ready && (here.wanted || state == TRYING)) stuckUntil = host.now() + TRY_MS;
         if (state == HOTSPOT) return;
         if (state == SETTLE || state == TRYING) {
             host.log("the hotspot went off: this try ends");
@@ -510,10 +520,16 @@ final class Reconnect {
         relinked = false;
         askedAt = host.now();
         until = askedAt + TRY_MS;
-        if (!byHand && p.kind == ANDROID_AUTO && (cut != null || !p.ready)) ask(p, AA_FRESH);
+        if (!byHand && p.kind == ANDROID_AUTO && (stuck() || !p.ready)) ask(p, AA_FRESH);
         else if (p.kind == ANDROID_AUTO && !p.ready) host.log("Android Auto: waiting for the phone's data link");
+        else if (p.kind == ANDROID_AUTO && byHand && stuck()) ask(p, AA_AGAIN);
         else ask(p, way(p, pressed));
         nextLook();
+    }
+
+    /** the car may still say "connecting" for a start that came to nothing without the hotspot */
+    private boolean stuck() {
+        return readyThen && (cut != null || host.now() < stuckUntil);
     }
 
     private void ask(Phone p, int way) {

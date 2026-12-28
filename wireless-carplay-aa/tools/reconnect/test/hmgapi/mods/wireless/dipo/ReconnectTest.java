@@ -18,7 +18,7 @@ public final class ReconnectTest {
         check(what + (ok ? "" : " (wanted " + want + ", got " + got + ")"), ok);
     }
 
-    static final String[] WAYS = { "", "ready", "connect", "attach", "relink", "dial", "fresh", "bluetooth" };
+    static final String[] WAYS = { "", "ready", "connect", "attach", "relink", "dial", "fresh", "bluetooth", "again" };
 
     static final class Fake implements Reconnect.Host {
         final Reconnect r = new Reconnect(this);
@@ -181,6 +181,7 @@ public final class ReconnectTest {
     public static void main(String[] a) {
         byItself();
         cut();
+        stuck();
         bluetoothAgain();
         flapping();
         press();
@@ -278,7 +279,7 @@ public final class ReconnectTest {
         eq("off in the middle of a try: it ends without a word", "[5:ready] []", f.connects + " " + f.told);
         f.up();
         f.run(60);
-        eq("...on again: exactly one new try, the old one's timers do nothing", "[5:ready, 35:ready] []", f.connects + " " + f.told);
+        eq("...on again: exactly one new try, the old one's timers do nothing; the car may still say \"connecting\", so from the start", "[5:ready, 35:fresh] []", f.connects + " " + f.told);
         f.phone = null;
         f.run(60);
         eq("the phone left during a try: no notice", "[]", f.told.toString());
@@ -442,6 +443,59 @@ public final class ReconnectTest {
         f = move(with(iphone(false)), 6500, 8000);
         f.run(100);
         eq("...an iPhone that attached again by itself, with the hotspot on: left alone", "[] []", f.connects + " " + f.told);
+    }
+
+    /** the car still says "connecting" for a start that lost its hotspot, and ignores a plain request */
+    static void stuck() {
+        Fake f = move(with(android()), 200000, 3300);
+        f.run(4);
+        f.phone.ready = true;   // its data link came back after the session had ended
+        f.run(6);
+        f.press().run(20);
+        eq("a press before the hotspot is back, the phone ready: \"not connected\" first", "[15:again]", f.connects.toString());
+        final Fake own = move(with(android()), 200000, 3300);
+        own.run(10);
+        own.press();
+        own.at(3500, new Runnable() {
+            public void run() {
+                own.phone.ready = true;
+            }
+        });
+        own.run(20);
+        eq("...ready only once the hotspot is on: it's starting by itself, a plain request", "[15:connect]", own.connects.toString());
+
+        f = with(android());
+        f.up();
+        f.run(8);
+        f.down();
+        f.run(5);
+        f.up();
+        f.run(20);
+        eq("the hotspot moves again during a first start: from the start", "[5:ready, 18:fresh]", f.connects.toString());
+        f = with(null);
+        f.up();
+        f.run(20);
+        f.phone = android();   // starts by itself
+        f.run(3);
+        f.down();
+        f.run(5);
+        f.up();
+        f.run(20);
+        eq("...the phone's own start: the same", "[33:fresh]", f.connects.toString());
+        f.down();
+        f.run(2);
+        f.up();
+        f.run(1);
+        f.press();
+        eq("...a press", "again", last(f));
+        f = with(android());
+        f.up();
+        f.run(8);
+        f.down();
+        f.run(80);
+        f.up();
+        f.run(20);
+        eq("...the car has given that start up by then: its ready is enough", "[5:ready, 93:ready]", f.connects.toString());
     }
 
     /** a press for an Android phone the car doesn't listen for any more */
@@ -716,7 +770,7 @@ public final class ReconnectTest {
         m.run(29);
         eq("home Wi-Fi is just taking it: the phone isn't asked over a hotspot about to go off", "[] [" + SWITCHING + "]", m.connects + " " + m.told);
         m.run(10);
-        eq("...but once it's back", "[32:connect] [" + SWITCHING + "]", m.connects + " " + m.told);
+        eq("...but once it's back", "[32:again] [" + SWITCHING + "]", m.connects + " " + m.told);
     }
 
     static void carPlay() {
@@ -809,7 +863,7 @@ public final class ReconnectTest {
         f.down();
         f.up();
         f.run(20);
-        eq("...and the Android phone after the iPhone", "ready", last(f));
+        eq("...and the Android phone after the iPhone", "fresh", last(f));
         f = on(android()).press();
         f.run(100);
         f.phone = iphone(false);

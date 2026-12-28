@@ -279,8 +279,9 @@ public final class ReconnectHostTest {
         c.mod.profile = 2;
         c.on().run(20);
         eq("driver 2, whose settings don't allow it: no try", "[] 2", c.pp.calls + " " + c.pp.user);
+        c.off();
         Settings.System.values.put("androidauto_information_dr2", 1);
-        c.off().on().run(20);
+        c.on().run(20);
         eq("...they do, and with wireless CarPlay off: one", "[ready AA:01 1]", c.pp.calls.toString());
         none(c);
 
@@ -397,6 +398,24 @@ public final class ReconnectHostTest {
         c.receivers.get(CALL).onReceive(c, new Intent(CALL).putExtra("STATUS", 0));
         eq("...after it, the button", TO + LOST + AGAIN, c.popup());
 
+        // the phone is ready again, but the car's own new start came with the hotspot off: "connecting" for ever
+        c = running().off().run(3.3);
+        c.pp.projecting = "";
+        c.pp.ready = true;
+        c.run(3);
+        c.pp.connecting = true;
+        c.run(4);
+        eq("the car hangs in \"connecting\" with the hotspot off: the button", TO + STOPPED + "Android Auto" + BUTTON, c.popup());
+        c.press().run(3).on().run(4);
+        eq("...a press: \"not connected\" first, then Bluetooth settings' own call", "[status AA:01 4, connect AA:01 null]", c.pp.calls.toString());
+        c = new Car(PIXEL, true);
+        c.btcm.link = c.pp.ready = true;
+        c.on().run(6);
+        c.pp.connecting = true;
+        c.run(2).off().run(5).on().run(6);
+        eq("...it hangs after a try of ours: from the start", "[ready AA:01 1, " + FRESH + "]", c.pp.calls.toString());
+        none(c);
+
         // Android Auto turned off by the owner: the car wouldn't start it, so no button, and a press drops no Bluetooth
         for (int k = 0; k < 6; k++) {
             c = new Car(PIXEL, true);
@@ -451,7 +470,7 @@ public final class ReconnectHostTest {
         c.mod.on = false;
         c.sent.clear();
         c.press().run(1);
-        eq("the mod is off: no answer, no connect", "null 2", c.popup() + " " + c.pp.calls.size());
+        eq("the mod is off: no answer, no connect", "null 3", c.popup() + " " + c.pp.calls.size());
         c = new Car(PIXEL, true);
         c.pp = null;
         eq("a car without the Phone Projection manager: its own popup", TO + "null", c.popup());

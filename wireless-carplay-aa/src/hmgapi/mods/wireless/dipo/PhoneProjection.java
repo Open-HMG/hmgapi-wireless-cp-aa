@@ -113,9 +113,19 @@ final class PhoneProjection {
      * "connecting" that nobody works on.
      */
     void fresh(Object info) throws Exception {
+        notConnected(info);
+        readyAgain(info);
+    }
+
+    /** connect, for a "connecting" that nobody works on: Phone Projection ignores a connect until that is over */
+    void connectAgain(Object info, String addr) throws Exception {
+        notConnected(info);
+        connect(addr);
+    }
+
+    private void notConnected(Object info) throws Exception {
         Object m = manager();
         m.getClass().getMethod("requestWLDeviceConnectStatusUpdate", Class.forName(INFO), int.class).invoke(m, info, DISCONNECTED);
-        readyAgain(info);
     }
 
     /**
