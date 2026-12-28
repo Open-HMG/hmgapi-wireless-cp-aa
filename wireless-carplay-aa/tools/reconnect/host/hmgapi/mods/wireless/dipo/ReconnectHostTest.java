@@ -159,6 +159,7 @@ public final class ReconnectHostTest {
         } else {
             iphone();
             android();
+            hotspotMoves();
             popupAndPress();
         }
         System.out.println(oks + " ok, " + (fail == 0 ? "0 failed" : "FAILED"));
@@ -299,6 +300,131 @@ public final class ReconnectHostTest {
         c.run(100).on().run(20);
         eq("...and the Android phone after the iPhone", "[ready AA:01 1]", c.pp.calls.toString());
         none(c);
+    }
+
+    static final String FRESH = "status AA:01 4, ready AA:01 1", TRYING = "Android Auto is connecting. This can take a minute.",
+            LOST = "Android Auto lost its link to your phone. ", AGAIN = "Tap Reconnect to connect Bluetooth again. Music stops for a moment. [Reconnect]",
+            CALL = "com.broadcom.bt.hfdevice.profile.action.MOBIS_BT_CALL_STATUS";
+
+    /** Android Auto has been up for a while; its link drops and comes back while the old session isn't over */
+    static Car running() {
+        Car c = new Car(PIXEL, true);
+        c.btcm.link = c.pp.ready = true;
+        c.on().run(3);
+        c.pp.projecting = PIXEL;
+        c.run(60);
+        c.pp.ready = c.btcm.link = false;
+        c.run(0.7);
+        c.btcm.link = true;   // ...and the car never hears "ready" for it
+        c.pp.calls.clear();
+        return c;
+    }
+
+    /** what a US Ioniq 5 did on 28 December 2026 (its log's times), HMG-API moving the hotspot under Android Auto */
+    static void hotspotMoves() throws Exception {
+        homeWifi("up", ", \"beside\": true");
+        // 11:22:44: the phone had asked before the hotspot was on
+        Car c = new Car(PIXEL, true);
+        c.btcm.link = c.pp.ready = true;
+        c.run(10).on().run(6);
+        eq("11:22:44, the phone asked before the hotspot was on: its ready once more", "[ready AA:01 1]", c.pp.calls.toString());
+        c.pp.projecting = PIXEL;
+        c.run(100);
+        eq("...it's up: nothing more", "1 []", c.pp.calls.size() + " " + Notices.told);
+
+        // 11:23:25-11:23:34 and 11:42:25-11:42:31: the car's own new start came while the hotspot was off
+        for (double[] t : new double[][] { { 2, 7 }, { 2.4, 4 } }) {
+            String when = t[1] > 5 ? "11:23:25" : "11:42:25";
+            c = running().off().run(t[0]);
+            c.pp.projecting = "";
+            c.run(t[1]).on().run(4);
+            eq(when + ", the hotspot moves: nothing in the first 5 s", "[]", c.pp.calls.toString());
+            eq("...the popup says it's connecting", TO + TRYING, c.popup());
+            c.run(2);
+            eq("...then Android Auto from the start", "[" + FRESH + "]", c.pp.calls.toString());
+            c.pp.projecting = PIXEL;
+            c.run(300);
+            eq("...it's up: nothing more", "2 [] []", c.pp.calls.size() + " " + Notices.told + " " + c.btcm.bluetooth);
+        }
+        c = running().off().run(2.4);
+        c.pp.projecting = "";
+        c.run(4).on().run(300);
+        eq("...it isn't: one try, one notice, Bluetooth left alone", "2 1 []", c.pp.calls.size() + " " + Notices.told.size() + " " + c.btcm.bluetooth);
+
+        // 11:46:20-11:46:23: back within 3 s of the session's end, so the car's own new start had a hotspot
+        c = running().off().run(2.8);
+        c.pp.projecting = "";
+        c.run(1.1).on().run(44);
+        eq("11:46:23, the hotspot is back in time for the car's own start: that one gets its time", "[] " + TO + TRYING, c.pp.calls + " " + c.popup());
+        // 11:47:11: the car gives up after 45 s, closes the data link and doesn't listen for another
+        c.btcm.link = false;
+        c.run(100);
+        eq("11:47:11, it gave up and closed the link: a notice, nothing else by itself",
+                "[] [] [Android Auto didn't start. To try again, tap Phone Projection on the home screen.]", c.pp.calls + " " + c.btcm.bluetooth + " " + Notices.told);
+
+        // 11:48:22-11:48:35: the popup
+        eq("11:48:22, the popup: what a press does, and the button", TO + LOST + AGAIN, c.popup());
+        c.press().run(9);
+        eq("...a press: the phone may still open its link itself", "[]", c.btcm.bluetooth.toString());
+        c.run(3);
+        eq("...it doesn't: Bluetooth disconnects", "[disconnect AA:01]", c.btcm.bluetooth.toString());
+        c.run(3);
+        eq("...and connects once it's gone", "[disconnect AA:01, connect AA:01]", c.btcm.bluetooth.toString());
+        c.run(4);
+        c.btcm.link = c.pp.ready = true;   // the car listens again, the phone has called
+        c.run(6);
+        eq("...the link is back: asked for", "[connect AA:01 null]", c.pp.calls.toString());
+        c.pp.projecting = PIXEL;
+        c.run(100);
+        eq("...it's up: the car's own popup, no more words", TO + "null 2 2", c.popup() + " " + Notices.told.size() + " " + c.btcm.bluetooth.size());
+        none(c);
+
+        // the same popup with the data link up, as between 11:42:36 and 11:43:35
+        c = new Car(PIXEL, true);
+        c.on().run(1);
+        c.btcm.link = true;
+        c.run(20);
+        eq("the link is up, the car has the phone as not ready: the button", TO + STOPPED + "Android Auto" + BUTTON, c.popup());
+        c.press().run(15);
+        eq("...a press never closes that link", "[" + FRESH + "] [] 0", c.pp.calls + " " + c.btcm.bluetooth + " " + c.btcm.closed);
+
+        c = new Car(PIXEL, true);
+        c.on().run(20);
+        c.receivers.get(CALL).onReceive(c, new Intent(CALL).putExtra("STATUS", 1));
+        eq("in a call: no button", TO + LOST + "After your call, tap Phone Projection, then Reconnect.", c.popup());
+        c.press().run(60);
+        eq("...and no press ends it", "[]", c.btcm.bluetooth.toString());
+        c.receivers.get(CALL).onReceive(c, new Intent(CALL).putExtra("STATUS", 0));
+        eq("...after it, the button", TO + LOST + AGAIN, c.popup());
+
+        // Bluetooth is slow, or the phone stays away
+        c = new Car(PIXEL, true);
+        c.btcm.takes = 100000;
+        c.on().press().run(80);
+        eq("Bluetooth doesn't disconnect: not asked to connect", "[disconnect AA:01]", c.btcm.bluetooth.toString());
+
+        c = running();
+        c.pp.info.automatic = false;
+        c.off().run(2.4);
+        c.pp.projecting = "";
+        c.run(4).on().run(300);
+        eq("the owner connects this phone by hand: nothing by itself", "[] []", c.pp.calls + " " + Notices.told);
+        c = running();
+        Settings.System.values.put("phoneprojection_setting_enable_wireless", 0);
+        c.off().run(2.4);
+        c.pp.projecting = "";
+        c.run(4).on().run(300);
+        eq("wireless projection turned off: nothing by itself", "[] []", c.pp.calls + " " + Notices.told);
+        c = running();
+        c.pp.info.transfer = 0;
+        c.off().run(4).on().run(20);
+        c.pp.projecting = "";   // unplugged
+        c.run(300);
+        eq("Android Auto over the cable while the hotspot moves, unplugged later: nothing", "[] []", c.pp.calls + " " + Notices.told);
+        c = running().off().run(4).on().run(300);
+        eq("the session goes on through it all: not touched", "[] []", c.pp.calls + " " + Notices.told);
+        none(c);
+        homeWifi("waiting");
     }
 
     static void popupAndPress() throws Exception {

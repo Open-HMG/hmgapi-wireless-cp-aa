@@ -49,6 +49,10 @@ final class ReconnectHost implements Reconnect.Host {
     /** home Wi-Fi's state, from HMG-API's keeper: rewritten at least every 20 s, old news after 60 s (not final: the host test has its own) */
     static File HOME_WIFI = new File("/data/hmgapi/public/wifi.json");
     private static final long HOME_FRESH_MS = 60000;
+    /** the car's word on calls over Bluetooth: STATUS 0 is none */
+    private static final String CALL = "com.broadcom.bt.hfdevice.profile.action.MOBIS_BT_CALL_STATUS", CALL_STATUS = "STATUS";
+    /** Bluetooth again (relink): looked at every second; this long to disconnect, this long to connect, asked for every 5 s */
+    private static final long RELINK_LOOK_MS = 1000, RELINK_OFF_MS = 15000, RELINK_ON_MS = 45000, RELINK_ASK_MS = 5000;
 
     private final ModContext mod;
     private final Context context;
@@ -60,6 +64,8 @@ final class ReconnectHost implements Reconnect.Host {
     private volatile HfDeviceBTCMManager btcm;
     /** any CarPlay session DiPO has, a wired one included (the bridge may be off and not know) */
     private volatile boolean carPlayUp;
+    private volatile boolean calling;
+    private boolean relinking;
 
     /** Dipo.start, with the setting on */
     static void start(ModContext mod, LoadedApp app, boolean bridge) {
@@ -125,6 +131,12 @@ final class ReconnectHost implements Reconnect.Host {
                 else logic.hotspotWas(up);
             }
         }, new IntentFilter(AP_CHANGED), null, handler);
+        context.registerReceiver(new BroadcastReceiver() {
+            @Override
+            public void onReceive(Context c, Intent i) {
+                calling = i.getIntExtra(CALL_STATUS, 0) != 0;
+            }
+        }, new IntentFilter(CALL), null, handler);
         final Runnable answer = new Runnable() {
             @Override
             public void run() {
@@ -194,7 +206,10 @@ final class ReconnectHost implements Reconnect.Host {
         if (m == null) return null;
         try {
             BluetoothDevice d = m.IbtcmGetHfpConnectedDevice();
-            if (d == null) return null;
+            if (d == null) {
+                calling = false;   // no call without a phone
+                return null;
+            }
             String addr = d.getAddress();
             if (Bridge.isApple(d)) {
                 Reconnect.Phone p = new Reconnect.Phone(addr, Reconnect.CARPLAY);
@@ -212,6 +227,8 @@ final class ReconnectHost implements Reconnect.Host {
             p.known = true;
             p.ready = projection.ready(addr);
             p.wanted = projection.automatic(info, user);
+            p.linkUp = m.IbtcmIsSppConnectedDevice(addr);
+            p.calling = calling;
             return p;
         } catch (Throwable t) {
             mod.error("reconnect: the connected phone", t);
@@ -294,6 +311,88 @@ final class ReconnectHost implements Reconnect.Host {
     }
 
     @Override
+    public Reconnect.Phone live() {
+        if (Bridge.sUsb) return null;
+        if (Bridge.sCpClient || Bridge.sCpWireless || carPlayUp) {
+            String a = Bridge.sAddr != null ? Bridge.sAddr : Bridge.sLastBtId;
+            return a == null ? null : new Reconnect.Phone(a, Reconnect.CARPLAY);
+        }
+        String a = projection.androidAutoPhone();
+        if (a == null) return null;
+        try {
+            Object info = projection.info(a, user());
+            return info == null || projection.wired(info) ? null : new Reconnect.Phone(a, Reconnect.ANDROID_AUTO);
+        } catch (Throwable t) {
+            mod.error("reconnect: wired or wireless", t);
+            return null;
+        }
+    }
+
+    @Override
+    public boolean linked(String addr) {
+        HfDeviceBTCMManager m = btcm;
+        try {
+            return m != null && m.IbtcmIsSppConnectedDevice(addr);
+        } catch (Throwable t) {
+            mod.error("reconnect: the phone's data link", t);
+            return false;
+        }
+    }
+
+    /**
+     * The phone's Bluetooth connection once more, as from Bluetooth settings: disconnect, wait until
+     * it's gone, connect. The car then listens for the phone's data link again. Once begun it's
+     * seen through whatever else happens, or the phone would stay disconnected.
+     */
+    private void relink(String addr) {
+        HfDeviceBTCMManager m = btcm;
+        if (m == null || relinking || calling || session()) return;
+        relinking = true;
+        boolean off = m.IbtcmDisconnect(addr);
+        relinkLook(m, addr, now(), off, false, 0);
+    }
+
+    private void relinkLook(final HfDeviceBTCMManager m, final String addr, final long since, final boolean asked, final boolean gone, final long dialled) {
+        handler.postDelayed(new Runnable() {
+            @Override
+            public void run() {
+                try {
+                    if (!relinkStep(m, addr, since, asked, gone, dialled)) relinking = false;
+                } catch (Throwable t) {
+                    relinking = false;
+                    mod.error("reconnect: Bluetooth again", t);
+                }
+            }
+        }, RELINK_LOOK_MS);
+    }
+
+    /** false: over, one way or the other */
+    private boolean relinkStep(HfDeviceBTCMManager m, String addr, long since, boolean asked, boolean gone, long dialled) {
+        BluetoothDevice d = m.IbtcmGetHfpConnectedDevice();
+        boolean here = d != null && addr.equals(d.getAddress());
+        if (!gone && here) {
+            if (now() - since >= RELINK_OFF_MS) {
+                log("Bluetooth didn't disconnect: left as it is");
+                return false;
+            }
+            relinkLook(m, addr, since, asked || m.IbtcmDisconnect(addr), false, 0);   // the car was busy: asked again
+            return true;
+        }
+        if (!gone) since = now();
+        if (here) {
+            log("Bluetooth is connected again");
+            return false;
+        }
+        if (d != null || now() - since >= RELINK_ON_MS) {
+            log(d != null ? "another phone is on Bluetooth now" : "Bluetooth didn't connect again");
+            return false;
+        }
+        if (gone && (dialled == 0 || now() - dialled >= RELINK_ASK_MS) && m.IbtcmConnect(addr)) dialled = now();
+        relinkLook(m, addr, since, true, true, dialled);
+        return true;
+    }
+
+    @Override
     public void connect(Reconnect.Phone p, int way) {
         if (!mod.enabled()) return;
         try {
@@ -304,10 +403,17 @@ final class ReconnectHost implements Reconnect.Host {
                 case Reconnect.AA_CONNECT:
                     projection.connect(p.addr);
                     break;
+                case Reconnect.AA_FRESH:
+                    projection.fresh(projection.info(p.addr, user()));
+                    break;
+                case Reconnect.AA_RELINK:
+                    relink(p.addr);
+                    log("Bluetooth disconnects and connects again for " + p.addr);
+                    return;
                 default:   // the bridge looks at the data link itself: down is dialled either way
                     Bridge.again(p.addr, way == Reconnect.CP_RELINK);
             }
-            log(p.kind == Reconnect.ANDROID_AUTO ? "asked Phone Projection for " + p.addr + (way == Reconnect.AA_CONNECT ? " (connect)" : " (ready again)")
+            log(p.kind == Reconnect.ANDROID_AUTO ? "asked Phone Projection for " + p.addr + (way == Reconnect.AA_CONNECT ? " (connect)" : way == Reconnect.AA_FRESH ? " (from the start)" : " (ready again)")
                     : "asked the CarPlay bridge for " + p.addr);
         } catch (Throwable t) {
             mod.error("reconnect: asking for " + p.addr, t instanceof InvocationTargetException ? t.getCause() : t);

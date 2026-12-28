@@ -11,13 +11,15 @@ import java.util.HashSet;
 /**
  * Phone Projection's framework manager (android.phoneprojection.PPManager), for Reconnect's
  * Android Auto half: what the car knows about a phone, whether it asked for projection, and the
- * two calls that ask the car to connect it. By reflection: it's the car's own class, on the boot
+ * calls that ask the car to connect it. By reflection: it's the car's own class, on the boot
  * class path. A method this build lacks is logged once, and Android Auto is then left alone.
  */
 final class PhoneProjection {
     private static final String MANAGER = "android.phoneprojection.PPManager", INFO = "android.phoneprojection.WLDeviceInfo";
     /** "the phone is ready for wireless projection" */
     private static final int READY = 1;
+    /** "the phone isn't projecting" (nor connecting) */
+    private static final int DISCONNECTED = 4;
 
     private final Context context;
     private final HashSet<String> missing = new HashSet<String>();
@@ -55,6 +57,11 @@ final class PhoneProjection {
         return call("getWLDeviceInfo", new Class<?>[] { String.class, String.class, int.class }, addr, null, user);
     }
 
+    /** Android Auto runs over the cable with this phone, or did last */
+    boolean wired(Object info) throws Exception {
+        return Integer.valueOf(0).equals(info.getClass().getMethod("getWLTransferType").invoke(info));
+    }
+
     /** its data link is up and it asked for projection */
     boolean ready(String addr) {
         return Boolean.TRUE.equals(call("isWLDeviceReadyState", new Class<?>[] { String.class, String.class }, addr, null));
@@ -66,9 +73,14 @@ final class PhoneProjection {
      * rather than risk touching one that runs.
      */
     boolean androidAuto() {
-        if (!usable()) return false;
+        return androidAutoPhone() != null;
+    }
+
+    /** the Bluetooth address of the phone Android Auto is up with, wired or wireless, or null */
+    String androidAutoPhone() {
+        if (!usable()) return null;
         Object a = call("getAAConnectedBTAddress", new Class<?>[0]);
-        return a instanceof String && !((String) a).isEmpty();
+        return a instanceof String && !((String) a).isEmpty() ? (String) a : null;
     }
 
     /** the owner's settings connect this phone by themselves (user: 0 guest or no profiles, 1, 2) */
@@ -86,7 +98,22 @@ final class PhoneProjection {
         m.getClass().getMethod("requestWLDeviceReadyStatusUpdate", Class.forName(INFO), int.class).invoke(m, info, READY);
     }
 
-    /** what Bluetooth settings calls when the owner connects a phone there */
+    /**
+     * What Android Auto itself says of a phone whose data link has just come up: not connected,
+     * then ready. It doesn't say so when the link came back while the old session was still being
+     * given up, and Phone Projection then waits for ever: for the phone's ready, or for a
+     * "connecting" that nobody works on.
+     */
+    void fresh(Object info) throws Exception {
+        Object m = manager();
+        m.getClass().getMethod("requestWLDeviceConnectStatusUpdate", Class.forName(INFO), int.class).invoke(m, info, DISCONNECTED);
+        readyAgain(info);
+    }
+
+    /**
+     * What Bluetooth settings calls when the owner connects a phone there. Only for a phone that is
+     * ready: for another one the car closes its data link and doesn't listen for a new one.
+     */
     void connect(String addr) throws Exception {
         Object m = manager();
         m.getClass().getMethod("sendConnectPPFromBT", String.class, String.class).invoke(m, addr, null);

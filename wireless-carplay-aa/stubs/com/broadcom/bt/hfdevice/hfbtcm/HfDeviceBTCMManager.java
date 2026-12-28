@@ -9,6 +9,14 @@ public class HfDeviceBTCMManager {
         return null;
     }
 
+    public boolean IbtcmConnect(String address) {
+        return false;
+    }
+
+    public boolean IbtcmDisconnect(String address) {
+        return false;
+    }
+
     public boolean IbtcmIsSppConnectedDevice(String address) {
         return false;
     }

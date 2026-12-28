@@ -28,5 +28,6 @@ public class Context {
         sent.add(i.to + " " + i.action);
     }
 
+    public ContentResolver getContentResolver() { return new ContentResolver(); }
     public Resources getResources() { return new Resources(); }
 }

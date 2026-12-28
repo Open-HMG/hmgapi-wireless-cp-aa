@@ -47,7 +47,7 @@
       "default": true,
       "apply": "restart",
       "title": "Reconnect wireless Android Auto and CarPlay",
-      "description": "Tries again by itself when the car's hotspot starts late. If your phone still doesn't connect, or the car switched to your home Wi-Fi, tap Phone Projection on the home screen, then Reconnect."
+      "description": "Tries again by itself when the car's hotspot starts late or restarts. If your phone still doesn't connect, or the car switched to your home Wi-Fi, tap Phone Projection on the home screen, then Reconnect."
     },
     {
       "key": "usb_drives",

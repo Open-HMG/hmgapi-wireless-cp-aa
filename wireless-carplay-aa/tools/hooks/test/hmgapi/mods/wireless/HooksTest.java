@@ -71,6 +71,12 @@ public final class HooksTest {
         check("another service: untouched", !h.before(null, new Intent("x").setClassName(Wireless.GPM, "Other").putExtra("startMode", 1).putExtra("device", new UsbDevice(8))));
         check("no component: untouched", !h.before(null, new Intent("x")));
         eq("usb_drives off: no hook", "[]", keys(load(Wireless.GPM, "usb_drives")));
+        HotspotAddress.starts = 0;
+        load(Wireless.GPM, "usb_drives");
+        eq("GPM: the hotspot's address kept up to date, whatever the USB drive setting", 1, HotspotAddress.starts);
+        load(Wireless.GPM, "reconnect");
+        load(Wireless.DIPO);
+        eq("...not with Reconnect off, nor in another app", 1, HotspotAddress.starts);
     }
 
     static void iap2() throws Throwable {

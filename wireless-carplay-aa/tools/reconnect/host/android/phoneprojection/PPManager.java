@@ -18,6 +18,7 @@ public class PPManager {
     }
 
     public boolean isWLDeviceReadyState(String address, String serial) { return ready && info.address.equals(address); }
+    public void requestWLDeviceConnectStatusUpdate(WLDeviceInfo i, int status) { calls.add("status " + i.address + " " + status); }
     public void requestWLDeviceReadyStatusUpdate(WLDeviceInfo i, int status) { calls.add("ready " + i.address + " " + status); }
     public void sendConnectPPFromBT(String address, String serial) { calls.add("connect " + address + " " + serial); }
     public String getAAConnectedBTAddress() { return projecting; }
