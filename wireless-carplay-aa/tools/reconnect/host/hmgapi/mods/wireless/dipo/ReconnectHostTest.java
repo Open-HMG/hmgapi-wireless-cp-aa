@@ -440,7 +440,13 @@ public final class ReconnectHostTest {
         c = new Car(PIXEL, true);
         c.btcm.takes = 100000;
         c.on().press().run(80);
-        eq("Bluetooth doesn't disconnect: not asked to connect", "[disconnect AA:01]", c.btcm.bluetooth.toString());
+        eq("Bluetooth doesn't disconnect: asked every 5 s for 15 s, not asked to connect", "[disconnect AA:01, disconnect AA:01, disconnect AA:01]", c.btcm.bluetooth.toString());
+        c = new Car(PIXEL, true);
+        c.btcm.takes = 100000;
+        c.on().press().run(12);
+        c.receivers.get(CALL).onReceive(c, new Intent(CALL).putExtra("STATUS", 2));
+        c.run(68);
+        eq("...a call comes in: not asked again", "[disconnect AA:01]", c.btcm.bluetooth.toString());
 
         c = running();
         c.pp.info.automatic = false;

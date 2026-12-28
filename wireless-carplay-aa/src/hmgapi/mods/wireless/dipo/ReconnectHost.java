@@ -52,7 +52,7 @@ final class ReconnectHost implements Reconnect.Host {
     /** the car's word on calls over Bluetooth: STATUS 0 is none, but one put on hold in the car has STATUS 0 and HOLD 1; its end may only come as HOLDING 0 */
     private static final String CALL = "com.broadcom.bt.hfdevice.profile.action.MOBIS_BT_CALL_STATUS", CALL_STATUS = "STATUS", CALL_HOLD = "HOLD",
             HOLD = "com.broadcom.bt.hfdevice.profile.action.MOBIS_BT_HOLD_CALL", HOLDING = "HOLDING";
-    /** Bluetooth again (relink): looked at every second; this long to disconnect, this long to connect, asked for every 5 s */
+    /** Bluetooth again (relink): looked at every second; this long to disconnect, this long to connect, each asked for every 5 s */
     private static final long RELINK_LOOK_MS = 1000, RELINK_OFF_MS = 15000, RELINK_ON_MS = 45000, RELINK_ASK_MS = 5000;
 
     private final ModContext mod;
@@ -352,16 +352,16 @@ final class ReconnectHost implements Reconnect.Host {
         HfDeviceBTCMManager m = btcm;
         if (m == null || relinking || calling || held || session()) return;
         relinking = true;
-        boolean off = m.IbtcmDisconnect(addr);
-        relinkLook(m, addr, now(), off, false, 0);
+        m.IbtcmDisconnect(addr);   // says false whatever came of it
+        relinkLook(m, addr, now(), false, now());
     }
 
-    private void relinkLook(final HfDeviceBTCMManager m, final String addr, final long since, final boolean asked, final boolean gone, final long dialled) {
+    private void relinkLook(final HfDeviceBTCMManager m, final String addr, final long since, final boolean gone, final long asked) {
         handler.postDelayed(new Runnable() {
             @Override
             public void run() {
                 try {
-                    if (!relinkStep(m, addr, since, asked, gone, dialled)) relinking = false;
+                    if (!relinkStep(m, addr, since, gone, asked)) relinking = false;
                 } catch (Throwable t) {
                     relinking = false;
                     mod.error("reconnect: Bluetooth again", t);
@@ -370,8 +370,8 @@ final class ReconnectHost implements Reconnect.Host {
         }, RELINK_LOOK_MS);
     }
 
-    /** false: over, one way or the other */
-    private boolean relinkStep(HfDeviceBTCMManager m, String addr, long since, boolean asked, boolean gone, long dialled) {
+    /** gone: it has disconnected; asked: when it was last asked to disconnect, then to connect (0: not yet); false: over, one way or the other */
+    private boolean relinkStep(HfDeviceBTCMManager m, String addr, long since, boolean gone, long asked) {
         BluetoothDevice d = m.IbtcmGetHfpConnectedDevice();
         boolean here = d != null && addr.equals(d.getAddress());
         if (!gone && here) {
@@ -379,10 +379,17 @@ final class ReconnectHost implements Reconnect.Host {
                 log("Bluetooth didn't disconnect: left as it is");
                 return false;
             }
-            relinkLook(m, addr, since, asked || m.IbtcmDisconnect(addr), false, 0);   // the car was busy: asked again
+            if (now() - asked >= RELINK_ASK_MS && !calling && !held) {   // the car may have been busy
+                m.IbtcmDisconnect(addr);
+                asked = now();
+            }
+            relinkLook(m, addr, since, false, asked);
             return true;
         }
-        if (!gone) since = now();
+        if (!gone) {
+            since = now();
+            asked = 0;
+        }
         if (here) {
             log("Bluetooth is connected again");
             return false;
@@ -391,8 +398,8 @@ final class ReconnectHost implements Reconnect.Host {
             log(d != null ? "another phone is on Bluetooth now" : "Bluetooth didn't connect again");
             return false;
         }
-        if (gone && (dialled == 0 || now() - dialled >= RELINK_ASK_MS) && m.IbtcmConnect(addr)) dialled = now();
-        relinkLook(m, addr, since, true, true, dialled);
+        if (gone && (asked == 0 || now() - asked >= RELINK_ASK_MS) && m.IbtcmConnect(addr)) asked = now();
+        relinkLook(m, addr, since, true, asked);
         return true;
     }
 

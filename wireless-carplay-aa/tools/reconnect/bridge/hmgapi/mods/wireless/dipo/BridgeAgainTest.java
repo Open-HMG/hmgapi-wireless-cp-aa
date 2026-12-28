@@ -46,7 +46,7 @@ public final class BridgeAgainTest {
                     link = false;
                 }
             }, takes);
-            return true;
+            return false;   // the car's own says so whatever came of it
         }
 
         @Override
