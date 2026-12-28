@@ -72,6 +72,9 @@ public final class PopupTest {
         eq("...nothing to say any more: the car's popup", car, buttons(d));
         eq("driver 1's never written", ours, buttons(two(p, 1, "", "0", "0")));
         eq("one of them never written, the other on", ours, buttons(two(p, 0, "", "1", null)));
+        eq("-1 is the car's own \"not set\", as after its settings were restored: the same", ours + " " + ours,
+                buttons(two(p, 1, "_dr1", "-1", null)) + " " + buttons(two(p, 1, "_dr1", "-1", "-1")));
+        eq("...one -1, the other off: left alone", car, buttons(two(p, 1, "_dr1", "-1", "0")));
         eq("the owner turned wireless off: left alone", car, buttons(two(p, 0, "", null, "0")));
         eq("...USB off: left alone", car, buttons(two(p, -2, "", "0", "1")));
         eq("...driver 2's: left alone", car, buttons(two(p, 2, "_dr2", "0", "0")));

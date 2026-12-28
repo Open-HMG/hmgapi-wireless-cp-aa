@@ -205,7 +205,7 @@ public final class ReconnectPopup {
         if (gap != null) gap.setVisibility(button ? View.VISIBLE : View.GONE);
     }
 
-    /** a switch of this driver's is missing, and none is off: that's why the car shows its two-button form */
+    /** a switch of this driver's is missing (or -1, the car's own "not set"), and none is off: that's why the car shows its two-button form */
     private boolean neverSet() {
         int user;
         try {
@@ -220,7 +220,7 @@ public final class ReconnectPopup {
         for (String profile : profiles) {
             for (String s : SWITCHES) {
                 String v = Settings.System.getString(popup.getContentResolver(), s + profile);
-                if (v == null) missing = true;
+                if (v == null || "-1".equals(v.trim())) missing = true;
                 else if (!"1".equals(v.trim())) return false;
             }
         }
