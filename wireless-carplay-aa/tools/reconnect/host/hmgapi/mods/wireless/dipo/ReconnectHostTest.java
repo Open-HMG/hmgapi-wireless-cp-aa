@@ -305,7 +305,7 @@ public final class ReconnectHostTest {
 
     static final String FRESH = "status AA:01 4, ready AA:01 1", TRYING = "Android Auto is connecting. This can take a minute.",
             LOST = "Android Auto lost its link to your phone. ", AGAIN = "Tap Reconnect to connect Bluetooth again. Music stops for a moment. [Reconnect]",
-            CALL = "com.broadcom.bt.hfdevice.profile.action.MOBIS_BT_CALL_STATUS";
+            CALL = "com.broadcom.bt.hfdevice.profile.action.MOBIS_BT_CALL_STATUS", HOLD = "com.broadcom.bt.hfdevice.profile.action.MOBIS_BT_HOLD_CALL";
 
     /** Android Auto has been up for a while; its link drops and comes back while the old session isn't over */
     static Car running() {
@@ -397,6 +397,12 @@ public final class ReconnectHostTest {
         eq("...and no press ends it", "[]", c.btcm.bluetooth.toString());
         c.receivers.get(CALL).onReceive(c, new Intent(CALL).putExtra("STATUS", 0));
         eq("...after it, the button", TO + LOST + AGAIN, c.popup());
+        c.receivers.get(CALL).onReceive(c, new Intent(CALL).putExtra("STATUS", 0).putExtra("HOLD", 1));
+        eq("a call on hold is a call: no button", TO + LOST + "After your call, tap Phone Projection, then Reconnect.", c.popup());
+        c.press().run(60);
+        eq("...and no press ends it", "[]", c.btcm.bluetooth.toString());
+        if (c.receivers.get(HOLD) != null) c.receivers.get(HOLD).onReceive(c, new Intent(HOLD).putExtra("HOLDING", 0));
+        eq("...it's over, which the car only says in its word on held calls: the button", TO + LOST + AGAIN, c.popup());
 
         // the phone is ready again, but the car's own new start came with the hotspot off: "connecting" for ever
         c = running().off().run(3.3);

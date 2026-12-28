@@ -49,8 +49,9 @@ final class ReconnectHost implements Reconnect.Host {
     /** home Wi-Fi's state, from HMG-API's keeper: rewritten at least every 20 s, old news after 60 s (not final: the host test has its own) */
     static File HOME_WIFI = new File("/data/hmgapi/public/wifi.json");
     private static final long HOME_FRESH_MS = 60000;
-    /** the car's word on calls over Bluetooth: STATUS 0 is none */
-    private static final String CALL = "com.broadcom.bt.hfdevice.profile.action.MOBIS_BT_CALL_STATUS", CALL_STATUS = "STATUS";
+    /** the car's word on calls over Bluetooth: STATUS 0 is none, but one put on hold in the car has STATUS 0 and HOLD 1; its end may only come as HOLDING 0 */
+    private static final String CALL = "com.broadcom.bt.hfdevice.profile.action.MOBIS_BT_CALL_STATUS", CALL_STATUS = "STATUS", CALL_HOLD = "HOLD",
+            HOLD = "com.broadcom.bt.hfdevice.profile.action.MOBIS_BT_HOLD_CALL", HOLDING = "HOLDING";
     /** Bluetooth again (relink): looked at every second; this long to disconnect, this long to connect, asked for every 5 s */
     private static final long RELINK_LOOK_MS = 1000, RELINK_OFF_MS = 15000, RELINK_ON_MS = 45000, RELINK_ASK_MS = 5000;
 
@@ -64,7 +65,7 @@ final class ReconnectHost implements Reconnect.Host {
     private volatile HfDeviceBTCMManager btcm;
     /** any CarPlay session DiPO has, a wired one included (the bridge may be off and not know) */
     private volatile boolean carPlayUp;
-    private volatile boolean calling;
+    private volatile boolean calling, held;
     private boolean relinking;
 
     /** Dipo.start, with the setting on */
@@ -131,12 +132,15 @@ final class ReconnectHost implements Reconnect.Host {
                 else logic.hotspotWas(up);
             }
         }, new IntentFilter(AP_CHANGED), null, handler);
+        IntentFilter calls = new IntentFilter(CALL);
+        calls.addAction(HOLD);
         context.registerReceiver(new BroadcastReceiver() {
             @Override
             public void onReceive(Context c, Intent i) {
-                calling = i.getIntExtra(CALL_STATUS, 0) != 0;
+                if (CALL.equals(i.getAction())) calling = i.getIntExtra(CALL_STATUS, 0) != 0;
+                held = i.getIntExtra(CALL.equals(i.getAction()) ? CALL_HOLD : HOLDING, 0) == 1;
             }
-        }, new IntentFilter(CALL), null, handler);
+        }, calls, null, handler);
         final Runnable answer = new Runnable() {
             @Override
             public void run() {
@@ -207,7 +211,7 @@ final class ReconnectHost implements Reconnect.Host {
         try {
             BluetoothDevice d = m.IbtcmGetHfpConnectedDevice();
             if (d == null) {
-                calling = false;   // no call without a phone
+                calling = held = false;   // no call without a phone
                 return null;
             }
             String addr = d.getAddress();
@@ -228,7 +232,7 @@ final class ReconnectHost implements Reconnect.Host {
             p.ready = projection.ready(addr);
             p.wanted = projection.automatic(info);
             p.linkUp = m.IbtcmIsSppConnectedDevice(addr);
-            p.calling = calling;
+            p.calling = calling || held;
             return p;
         } catch (Throwable t) {
             mod.error("reconnect: the connected phone", t);
@@ -346,7 +350,7 @@ final class ReconnectHost implements Reconnect.Host {
      */
     private void relink(String addr) {
         HfDeviceBTCMManager m = btcm;
-        if (m == null || relinking || calling || session()) return;
+        if (m == null || relinking || calling || held || session()) return;
         relinking = true;
         boolean off = m.IbtcmDisconnect(addr);
         relinkLook(m, addr, now(), off, false, 0);
