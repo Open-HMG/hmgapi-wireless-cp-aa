@@ -66,8 +66,8 @@ are [Phone Turn-by-Turn](https://github.com/Open-HMG/projection-tbt)
 (`projection-tbt`). To keep them:
 
 1. **Update this mod to 3.0 first.**
-2. **Then install Phone Turn-by-Turn** (its first release, 1.0.0-beta.1, comes out with
-   3.0.0-beta.1). Installed next to 2.x, it turns this mod's hooks off (2.x has the same
+2. **Then install Phone Turn-by-Turn** (its first release, 1.0.0-beta.2, comes out with
+   3.0.0-beta.2). Installed next to 2.x, it turns this mod's hooks off (2.x has the same
    turn-by-turn hooks, and HMG-API loads only one), so wireless stops until this mod is 3.0.
 3. Your turn-by-turn settings come with you: Phone Turn-by-Turn takes over the ones you
    had in this mod the first time it starts (they're under **Phone Turn-by-Turn** in the
